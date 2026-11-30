@@ -11,7 +11,7 @@ Example HL7 Fragment:
 
 .. doctest::
 
-    >>> message = 'MSH|^~\&|\r'
+    >>> message = 'MSH|^~\\&|\r'
     >>> message += 'PID|Field1|Component1^Component2|Component1^Sub-Component1&Sub-Component2^Component3|Repeat1~Repeat2\r\r'
 
     >>> import hl7
@@ -161,7 +161,7 @@ Create a response message.
 
 .. doctest::
 
-    >>> SEP = '|^~\&'
+    >>> SEP = '|^~\\&'
     >>> CR_SEP = '\r'
     >>> MSH = hl7.Segment(SEP[0], [hl7.Field(SEP[2], ['MSH'])])
     >>> MSA = hl7.Segment(SEP[0], [hl7.Field(SEP[2], ['MSA'])])
@@ -208,8 +208,8 @@ The stores values internally in the escaped format.  When the message is compose
 
 .. doctest::
 
-    >>> message = 'MSH|^~\&|\r'
-    >>> message += 'PID|Field1|\F\|\r\r'
+    >>> message = 'MSH|^~\\&|\r'
+    >>> message += 'PID|Field1|\\F\\|\r\r'
     >>> h = hl7.parse(message)
 
     >>> str(h['PID'][0][2])
