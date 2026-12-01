@@ -4,7 +4,14 @@ Changelog
 0.4.6 - Unreleased
 ------------------
 
-* Dropped support for Python 3.7 and 3.8. Python 3.9 - 3.13 are now supported.
+* Dropped support for Python 3.7, 3.8, 3.9, and 3.10 (all end-of-life).
+  Python 3.11 - 3.15 are now supported.
+* Replaced deprecated ``datetime.utcnow()`` with ``datetime.now(datetime.UTC)``
+  in ``Message.create_ack`` and ``generate_message_control_id``, removing
+  ``DeprecationWarning`` on Python 3.12+. Generated values are unchanged.
+* Fixed invalid escape sequences (``SyntaxWarning``) in documentation examples.
+* Upgraded development dependencies (Sphinx 9, coverage 7, ruff 0.17, tox 4.67,
+  commitizen 4) and GitHub Actions.
 * Switched development dependencies to be installed using ``uv`` instead of ``pip``.
 * Converted packaging to ``pyproject.toml`` using ``hatchling`` and removed
   ``requirements.txt``.
@@ -16,8 +23,26 @@ Changelog
 * Switched formatting and linting from black/isort and flake8 to ``ruff``.
 * Fixed timezone formatting when ``parse_datetime`` created ``_UTCOffset`` with a
   float value.
+* Added an optional ``timeout`` to :py:class:`hl7.client.MLLPClient` and a
+  ``--timeout`` option to ``mllp_send``, so the client no longer waits
+  forever on a server that never replies. `python-hl7#18 <https://github.com/johnpaulett/python-hl7/issues/18>`_.
+  Thanks `Tom OSullivan <https://github.com/tlo1216>`_!
 * Use `socket.sendall` to flush the MLLP buffer. `python-hl7#41 <https://github.com/johnpaulett/python-hl7/issues/41>`_.
- Thanks `Feenes <https://github.com/feenes>`_!`
+  Thanks `Feenes <https://github.com/feenes>`_!
+* :py:func:`hl7.parse` skips empty and whitespace-only segment lines. A doubled
+  ``\r`` was parsed as an empty segment, which made segment lookups like
+  ``msg.segment("PID")`` raise ``IndexError``. For such input, ``len(msg)`` and
+  ``str(msg)`` no longer include those lines.
+  `python-hl7#88 <https://github.com/johnpaulett/python-hl7/pull/88>`_.
+  Thanks `Tom OSullivan <https://github.com/tlo1216>`_!
+* :py:meth:`hl7.client.MLLPClient.send` reads until the end of the MLLP
+  response (*<EB><CR>*), so a response sent in several pieces is no longer cut
+  short. If the server closes the connection before the response is complete,
+  :py:exc:`hl7.client.MLLPException` is raised. A server that never sends
+  *<EB><CR>* now makes ``send`` wait, so set a ``timeout`` to bound it.
+  `python-hl7#44 <https://github.com/johnpaulett/python-hl7/issues/44>`_.
+  Thanks `cezio <https://github.com/cezio>`_ for the original fix in
+  `python-hl7#49 <https://github.com/johnpaulett/python-hl7/pull/49>`_!
 
 
 0.4.5 - March 2022

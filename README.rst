@@ -8,7 +8,7 @@ python-hl7 is a simple library for parsing messages of Health Level 7
 * Documentation: http://python-hl7.readthedocs.org
 * PyPi: http://pypi.python.org/pypi/hl7
 
-python-hl7 supports Python 3.9 through 3.13.
+python-hl7 supports Python 3.11 through 3.15.
 
 .. image::
    https://github.com/johnpaulett/python-hl7/actions/workflows/codeql-analysis.yml/badge.svg
