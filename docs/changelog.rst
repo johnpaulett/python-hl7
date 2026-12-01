@@ -26,6 +26,7 @@ Changelog
 * Added an optional ``timeout`` to :py:class:`hl7.client.MLLPClient` and a
   ``--timeout`` option to ``mllp_send``, so the client no longer waits
   forever on a server that never replies. `python-hl7#18 <https://github.com/johnpaulett/python-hl7/issues/18>`_.
+  Thanks `Tom OSullivan <https://github.com/tlo1216>`_!
 * Use `socket.sendall` to flush the MLLP buffer. `python-hl7#41 <https://github.com/johnpaulett/python-hl7/issues/41>`_.
   Thanks `Feenes <https://github.com/feenes>`_!
 * :py:func:`hl7.parse` skips empty and whitespace-only segment lines. A doubled

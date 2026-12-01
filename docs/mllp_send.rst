@@ -55,8 +55,7 @@ By default, ``mllp_send`` waits as long as it takes for the server to accept
 the connection and to reply to each message. Use ``--timeout`` with a positive
 number of seconds to give up instead. The timeout applies to each network
 operation (connect, send and receive) separately, and the hostname lookup is
-not covered. When it expires, ``mllp_send`` exits with a timeout error
-(``socket.timeout``, shown as ``TimeoutError`` on Python 3.10+)::
+not covered. When it expires, ``mllp_send`` exits with a ``TimeoutError``::
 
     $ mllp_send --file sample.hl7 --timeout 10 mirth.example.com
 

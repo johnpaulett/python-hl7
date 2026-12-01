@@ -46,10 +46,9 @@ class MLLPClient:
     :py:func:`socket.setdefaulttimeout`), so a server that never replies makes
     :py:meth:`MLLPClient.send_message` wait forever. A ``timeout`` applies to
     each socket operation (connect, send and receive) separately; the hostname
-    lookup is not covered. :py:exc:`socket.timeout` is raised when it expires
-    (on Python 3.10+ this is an alias of :py:exc:`TimeoutError`). After a
-    timeout the reply may still arrive later, so close the client rather than
-    reuse it::
+    lookup is not covered. :py:exc:`TimeoutError` is raised when it expires.
+    After a timeout the reply may still arrive later, so close the client
+    rather than reuse it::
 
         with MLLPClient(host, port, timeout=10) as client:
             client.send_message('MSH|...')
@@ -104,7 +103,7 @@ class MLLPClient:
     def send(self, data):
         """Low-level, direct access to the socket.send (data must be already
         wrapped in an MLLP container).  Blocks until the server returns, or
-        raises :py:exc:`socket.timeout` if a ``timeout`` was given and expires.
+        raises :py:exc:`TimeoutError` if a ``timeout`` was given and expires.
         """
         # upload the data
         self.socket.sendall(data)
