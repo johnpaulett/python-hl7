@@ -29,7 +29,7 @@ from .exceptions import (
 from .parser import parse, parse_batch, parse_file, parse_hl7
 from .util import generate_message_control_id, isbatch, isfile, ishl7, split_file
 
-__version__ = "0.5.0"
+__version__ = "0.5.1.dev0"
 __author__ = "John Paulett"
 __email__ = "john -at- paulett.org"
 __license__ = "BSD"
