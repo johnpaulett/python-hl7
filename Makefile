@@ -2,7 +2,7 @@
 
 BIN = .venv/bin
 PYTHON = $(BIN)/python
-UV = $(BIN)/uv
+UV = uv
 
 SPHINXBUILD   = $(shell pwd)/.venv/bin/sphinx-build
 
