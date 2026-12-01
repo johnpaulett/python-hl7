@@ -1,3 +1,4 @@
+import warnings
 from unittest import TestCase
 
 import hl7
@@ -56,3 +57,16 @@ class IsHL7Test(TestCase):
         self.assertTrue(hl7.isfile(sample_batch))
         self.assertTrue(hl7.isfile(sample_batch1))
         self.assertTrue(hl7.isfile(sample_batch2))
+
+
+class GenerateMessageControlIdTest(TestCase):
+    def test_format(self):
+        message_id = hl7.generate_message_control_id()
+        self.assertEqual(20, len(message_id))
+        self.assertRegex(message_id[:16], r"^\d{16}$")
+
+    def test_no_deprecation_warning(self):
+        # datetime.utcnow() is deprecated as of Python 3.12
+        with warnings.catch_warnings():
+            warnings.simplefilter("error", DeprecationWarning)
+            hl7.generate_message_control_id()
