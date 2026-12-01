@@ -78,7 +78,7 @@ def generate_message_control_id():
 
     See http://www.hl7resources.com/Public/index.html?a55433.htm
     """
-    d = datetime.datetime.utcnow()
+    d = datetime.datetime.now(datetime.UTC)
     # Strip off the decade, ID only has to be unique for 3 years.
     # So now we have a 16 char timestamp.
     timestamp = d.strftime("%y%j%H%M%S%f")[1:]
