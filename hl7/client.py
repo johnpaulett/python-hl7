@@ -102,13 +102,29 @@ class MLLPClient:
 
     def send(self, data):
         """Low-level, direct access to the socket.send (data must be already
-        wrapped in an MLLP container).  Blocks until the server returns, or
-        raises :py:exc:`TimeoutError` if a ``timeout`` was given and expires.
+        wrapped in an MLLP container).  Blocks until the server returns the
+        full response, ending in *<EB><CR>*, which is returned as is, still
+        wrapped in its MLLP container.
+
+        Raises :py:exc:`MLLPException` if the server closes the connection
+        before the full response arrives, or :py:exc:`TimeoutError` if a
+        ``timeout`` was given and expires.
         """
         # upload the data
         self.socket.sendall(data)
-        # wait for the ACK/NACK
-        return self.socket.recv(RECV_BUFFER)
+        # wait for the ACK/NACK. The server may send it in several pieces, so
+        # keep reading until the MLLP end of message.
+        response = b""
+        while not response.endswith(EB + CR):
+            chunk = self.socket.recv(RECV_BUFFER)
+            if not chunk:
+                # report only the length, the response may hold patient data
+                raise MLLPException(
+                    "connection closed before the full response was received "
+                    f"({len(response)} bytes received)"
+                )
+            response += chunk
+        return response
 
 
 # wrappers to make testing easier

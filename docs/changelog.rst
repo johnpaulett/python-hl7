@@ -35,6 +35,14 @@ Changelog
   ``str(msg)`` no longer include those lines.
   `python-hl7#88 <https://github.com/johnpaulett/python-hl7/pull/88>`_.
   Thanks `Tom OSullivan <https://github.com/tlo1216>`_!
+* :py:meth:`hl7.client.MLLPClient.send` reads until the end of the MLLP
+  response (*<EB><CR>*), so a response sent in several pieces is no longer cut
+  short. If the server closes the connection before the response is complete,
+  :py:exc:`hl7.client.MLLPException` is raised. A server that never sends
+  *<EB><CR>* now makes ``send`` wait, so set a ``timeout`` to bound it.
+  `python-hl7#44 <https://github.com/johnpaulett/python-hl7/issues/44>`_.
+  Thanks `cezio <https://github.com/cezio>`_ for the original fix in
+  `python-hl7#49 <https://github.com/johnpaulett/python-hl7/pull/49>`_!
 
 
 0.4.5 - March 2022
