@@ -16,6 +16,8 @@ Changelog
     response (*<EB><CR>*). A server that does not send it makes ``send`` wait,
     so set a ``timeout``.
 
+Thanks to the RSNA 2026 Hackathon!
+
 * Dropped support for Python 3.7, 3.8, 3.9, and 3.10 (all end-of-life).
   Python 3.11 - 3.15 are now supported.
 * Replaced deprecated ``datetime.utcnow()`` with ``datetime.now(datetime.UTC)``
