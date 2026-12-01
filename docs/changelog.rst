@@ -1,8 +1,20 @@
 Changelog
 =========
 
-0.4.6 - Unreleased
-------------------
+.. _changelog-0-5-0:
+
+0.5.0 - December 2026
+---------------------
+
+.. warning::
+
+  0.5.0 has a few backwards-incompatible changes:
+
+  * Python 3.7 - 3.10 are no longer supported.
+  * The deprecated ``hl7.version`` module is removed; use ``hl7.__version__``.
+  * :py:meth:`hl7.client.MLLPClient.send` now waits for the end of the MLLP
+    response (*<EB><CR>*). A server that does not send it makes ``send`` wait,
+    so set a ``timeout``.
 
 * Dropped support for Python 3.7, 3.8, 3.9, and 3.10 (all end-of-life).
   Python 3.11 - 3.15 are now supported.
@@ -19,22 +31,26 @@ Changelog
 * Added ``make bump`` target and replaced ``make env`` with ``make init`` for
   setting up the development environment.
 * Removed deprecated ``hl7.version`` module; use ``hl7.__version__`` instead.
-* Fixed a bug in `mllp_send --quiet` -- thanks `Spencer Vecile <https://github.com/svecile>`_!
+* Switched the ``mllp_send`` command line parsing from ``optparse`` to
+  ``argparse``.
+* Fixed a bug in ``mllp_send --quiet`` -- thanks `Spencer Vecile <https://github.com/svecile>`_!
 * Switched formatting and linting from black/isort and flake8 to ``ruff``.
 * Fixed timezone formatting when ``parse_datetime`` created ``_UTCOffset`` with a
   float value.
 * Added an optional ``timeout`` to :py:class:`hl7.client.MLLPClient` and a
   ``--timeout`` option to ``mllp_send``, so the client no longer waits
-  forever on a server that never replies. `python-hl7#18 <https://github.com/johnpaulett/python-hl7/issues/18>`_.
-  Thanks `Tom OSullivan <https://github.com/tlo1216>`_!
-* Use `socket.sendall` to flush the MLLP buffer. `python-hl7#41 <https://github.com/johnpaulett/python-hl7/issues/41>`_.
-  Thanks `Feenes <https://github.com/feenes>`_!
+  forever on a server that never replies. `python-hl7#18 <https://github.com/johnpaulett/python-hl7/issues/18>`_,
+  `python-hl7#89 <https://github.com/johnpaulett/python-hl7/pull/89>`_.
+  Thanks `Tom O'Sullivan <https://github.com/tlo1216>`_!
+* Use ``socket.sendall`` to flush the MLLP buffer. `python-hl7#41 <https://github.com/johnpaulett/python-hl7/issues/41>`_.
+  Thanks `Feenes <https://github.com/feenes>`_ for reporting and
+  `Niklas Meinzer <https://github.com/NiklasMM>`_ for the fix!
 * :py:func:`hl7.parse` skips empty and whitespace-only segment lines. A doubled
   ``\r`` was parsed as an empty segment, which made segment lookups like
   ``msg.segment("PID")`` raise ``IndexError``. For such input, ``len(msg)`` and
   ``str(msg)`` no longer include those lines.
   `python-hl7#88 <https://github.com/johnpaulett/python-hl7/pull/88>`_.
-  Thanks `Tom OSullivan <https://github.com/tlo1216>`_!
+  Thanks `Tom O'Sullivan <https://github.com/tlo1216>`_!
 * :py:meth:`hl7.client.MLLPClient.send` reads until the end of the MLLP
   response (*<EB><CR>*), so a response sent in several pieces is no longer cut
   short. If the server closes the connection before the response is complete,
@@ -43,6 +59,12 @@ Changelog
   `python-hl7#44 <https://github.com/johnpaulett/python-hl7/issues/44>`_.
   Thanks `cezio <https://github.com/cezio>`_ for the original fix in
   `python-hl7#49 <https://github.com/johnpaulett/python-hl7/pull/49>`_!
+* Improved the MLLP server examples in the documentation. Thanks
+  `Johannes Heinzl <https://github.com/jbravo94>`_!
+* Added a security policy (``SECURITY.md``) for reporting vulnerabilities
+  privately. Thanks `Tom O'Sullivan <https://github.com/tlo1216>`_!
+* Fixed the build status badge in the README. Thanks
+  `Benson Muite <https://github.com/bkmgit>`_!
 
 
 0.4.5 - March 2022
