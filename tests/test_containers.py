@@ -1,3 +1,4 @@
+import warnings
 from unittest import TestCase
 
 import hl7
@@ -94,6 +95,14 @@ class MessageTest(TestCase):
         self.assertEqual("python", ack2["MSH.3"])
         self.assertEqual("test", ack2["MSH.4"])
         self.assertNotEqual(ack["MSH.10"], ack2["MSH.10"])
+
+    def test_ack_no_deprecation_warning(self):
+        # datetime.utcnow() is deprecated as of Python 3.12
+        msg = hl7.parse(sample_hl7)
+        with warnings.catch_warnings():
+            warnings.simplefilter("error", DeprecationWarning)
+            ack = msg.create_ack()
+        self.assertRegex(str(ack["MSH.7"]), r"^\d{14}$")
 
 
 class TestMessage(hl7.Message):
