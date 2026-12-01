@@ -8,7 +8,7 @@ description = "Python library parsing HL7 v2.x messages"
 readme = "README.rst"
 requires-python = ">=3.11"
 license = { file = "LICENSE" }
-version = "0.4.6.dev0"
+version = "0.5.0"
 authors = [
     { name = "John Paulett", email = "john@paulett.org" }
 ]
@@ -83,7 +83,7 @@ ignore = ["E203", "E501"]
 
 [tool.commitizen]
 name = "cz_conventional_commits"
-version = "0.4.6.dev0"
+version = "0.5.0"
 tag_format = "$version"
 version_files = [
     "pyproject.toml:version",
