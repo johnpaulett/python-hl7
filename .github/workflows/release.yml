@@ -33,7 +33,7 @@ jobs:
 
     - name: Test
       run: |
-        uv run --extra dev python -m unittest discover -t . -s tests
+        uv run python -m unittest discover -t . -s tests
 
     - name: Build
       run: |
