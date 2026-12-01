@@ -1,12 +1,12 @@
 [build-system]
-requires = ["hatchling"]
+requires = ["hatchling==1.33.0"]
 build-backend = "hatchling.build"
 
 [project]
 name = "hl7"
 description = "Python library parsing HL7 v2.x messages"
 readme = "README.rst"
-requires-python = ">=3.9"
+requires-python = ">=3.11"
 license = { file = "LICENSE" }
 version = "0.4.6.dev0"
 authors = [
@@ -25,6 +25,12 @@ classifiers = [
     "Operating System :: OS Independent",
     "Programming Language :: Python",
     "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3 :: Only",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Programming Language :: Python :: 3.14",
+    "Programming Language :: Python :: 3.15",
     "Development Status :: 3 - Alpha",
     "Intended Audience :: Developers",
     "Intended Audience :: Healthcare Industry",
@@ -42,14 +48,14 @@ mllp_send = "hl7.client:mllp_send"
 [project.optional-dependencies]
 # Development requirements previously listed in requirements.txt
 dev = [
-    "tox==4.26.0",
-    "Sphinx==7.2.6",
-    "coverage==6.3.2",
-    "ruff==0.4.4",
-    "wheel==0.38.1",
-    "setuptools==80.9.0",
-    "hatchling",
-    "commitizen==3.13.0"
+    "tox==4.67.17",
+    "Sphinx==9.0.4",
+    "coverage==7.18.0",
+    "ruff==0.17.6",
+    "wheel==0.48.0",
+    "setuptools==84.2.1",
+    "hatchling==1.33.0",
+    "commitizen==4.20.1"
 ]
 
 [tool.hatch.build.targets.sdist]
@@ -66,10 +72,13 @@ include = [
 
 [tool.ruff]
 line-length = 88
-target-version = "py39"
+target-version = "py311"
 exclude = [".git", "env", "__pycache__", "build", "dist"]
 
 [tool.ruff.lint]
+# Pin to ruff's historical default rule set; newer ruff releases enable more
+# rules by default.
+select = ["E4", "E7", "E9", "F"]
 ignore = ["E203", "E501"]
 
 [tool.commitizen]

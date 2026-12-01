@@ -569,7 +569,9 @@ class Message(Container):
         msh.assign_field(str(source_msh(3)), 5)
         # Receiving facility is source sending facility
         msh.assign_field(str(source_msh(4)), 6)
-        msh.assign_field(str(datetime.datetime.utcnow().strftime("%Y%m%d%H%M%S")), 7)
+        msh.assign_field(
+            str(datetime.datetime.now(datetime.UTC).strftime("%Y%m%d%H%M%S")), 7
+        )
         # Message type code
         msh.assign_field("ACK", 9, 1, 1)
         # Copy trigger event from source
