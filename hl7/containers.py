@@ -9,7 +9,7 @@ from .exceptions import (
 )
 from .util import escape, generate_message_control_id, unescape
 
-logger = logging.getLogger(__file__)
+logger = logging.getLogger(__name__)
 
 _SENTINEL = object()
 
@@ -46,12 +46,10 @@ class Container(Sequence):
     """Abstract root class for the parts of the HL7 message."""
 
     def __init__(
-        self, separator, sequence=[], esc="\\", separators="\r|~^&", factory=None
+        self, separator, sequence=(), esc="\\", separators="\r|~^&", factory=None
     ):
         assert separator in separators
-        # Initialize the list object, optionally passing in the
-        # sequence.  Since list([]) == [], using the default
-        # parameter will not cause any issues.
+        # Initialize the list object, optionally passing in the sequence.
         super().__init__(sequence)
         self.separator = separator
         self.esc = esc
@@ -136,7 +134,7 @@ class Container(Sequence):
         return sequence
 
     def __str__(self):
-        return self.separator.join((str(x) for x in self))
+        return self.separator.join(str(x) for x in self)
 
 
 class File(Container):
@@ -149,7 +147,7 @@ class File(Container):
     """
 
     def __init__(
-        self, separator=None, sequence=[], esc="\\", separators="\r|~^&", factory=None
+        self, separator=None, sequence=(), esc="\\", separators="\r|~^&", factory=None
     ):
         assert not separator or separator == separators[0]
         super().__init__(
@@ -240,7 +238,7 @@ class Batch(Container):
     """
 
     def __init__(
-        self, separator=None, sequence=[], esc="\\", separators="\r|~^&", factory=None
+        self, separator=None, sequence=(), esc="\\", separators="\r|~^&", factory=None
     ):
         assert not separator or separator == separators[0]
         super().__init__(
@@ -323,7 +321,7 @@ class Batch(Container):
 
 class Message(Container):
     def __init__(
-        self, separator=None, sequence=[], esc="\\", separators="\r|~^&", factory=None
+        self, separator=None, sequence=(), esc="\\", separators="\r|~^&", factory=None
     ):
         assert not separator or separator == separators[0]
         super().__init__(
@@ -422,7 +420,7 @@ class Message(Container):
         # Return as a Sequence so 1-based indexing can be used
         matches = Sequence(segment for segment in self if segment[0][0] == segment_id)
         if len(matches) == 0:
-            raise KeyError("No %s segments" % segment_id)
+            raise KeyError(f"No {segment_id} segments")
         return matches
 
     def extract_field(
@@ -608,7 +606,7 @@ class Message(Container):
 
 class Segment(Container):
     def __init__(
-        self, separator=None, sequence=[], esc="\\", separators="\r|~^&", factory=None
+        self, separator=None, sequence=(), esc="\\", separators="\r|~^&", factory=None
     ):
         assert not separator or separator == separators[1]
         super().__init__(
@@ -679,7 +677,7 @@ class Segment(Container):
         else:
             if repeat_num == 1 and component_num == 1 and subcomponent_num == 1:
                 return ""  # Assume non-present optional value
-            raise IndexError("Field not present: {0}".format(accessor.key))
+            raise IndexError(f"Field not present: {accessor.key}")
 
         rep = field(repeat_num)
 
@@ -692,15 +690,13 @@ class Segment(Container):
                     else unescape(self, rep)
                 )
             raise IndexError(
-                "Field reaches leaf node before completing path: {0}".format(
-                    accessor.key
-                )
+                f"Field reaches leaf node before completing path: {accessor.key}"
             )
 
         if component_num > len(rep):
             if subcomponent_num == 1:
                 return ""  # Assume non-present optional value
-            raise IndexError("Component not present: {0}".format(accessor.key))
+            raise IndexError(f"Component not present: {accessor.key}")
 
         component = rep(component_num)
         if not isinstance(component, Component):
@@ -708,9 +704,7 @@ class Segment(Container):
             if subcomponent_num == 1:
                 return unescape(self, component)
             raise IndexError(
-                "Field reaches leaf node before completing path: {0}".format(
-                    accessor.key
-                )
+                f"Field reaches leaf node before completing path: {accessor.key}"
             )
 
         if subcomponent_num <= len(component):
@@ -768,14 +762,14 @@ class Segment(Container):
                 + str(self[1])
                 + str(self[2])
                 + str(self[1])
-                + self.separator.join((str(x) for x in self[3:]))
+                + self.separator.join(str(x) for x in self[3:])
             )
         return super().__str__()
 
 
 class Field(Container):
     def __init__(
-        self, separator=None, sequence=[], esc="\\", separators="\r|~^&", factory=None
+        self, separator=None, sequence=(), esc="\\", separators="\r|~^&", factory=None
     ):
         assert not separator or separator == separators[2]
         super().__init__(
@@ -794,7 +788,7 @@ class Field(Container):
 
 class Repetition(Container):
     def __init__(
-        self, separator=None, sequence=[], esc="\\", separators="\r|~^&", factory=None
+        self, separator=None, sequence=(), esc="\\", separators="\r|~^&", factory=None
     ):
         assert not separator or separator == separators[3]
         super().__init__(
@@ -812,7 +806,7 @@ class Repetition(Container):
 
 class Component(Container):
     def __init__(
-        self, separator=None, sequence=[], esc="\\", separators="\r|~^&", factory=None
+        self, separator=None, sequence=(), esc="\\", separators="\r|~^&", factory=None
     ):
         assert not separator or separator == separators[4]
         super().__init__(

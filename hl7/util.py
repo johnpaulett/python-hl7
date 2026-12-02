@@ -3,7 +3,7 @@ import logging
 import random
 import string
 
-logger = logging.getLogger(__file__)
+logger = logging.getLogger(__name__)
 
 
 def ishl7(line):
@@ -65,7 +65,7 @@ def split_file(hl7file):
             rv[-1].append(line)
     rv = ["\r".join(msg) for msg in rv]
     for i, msg in enumerate(rv):
-        if not msg[-1] == "\r":
+        if msg[-1] != "\r":
             rv[i] = msg + "\r"
     return rv
 
@@ -131,12 +131,12 @@ def escape(container, field, app_map=None):
         elif ord(c) >= 0x20 and ord(c) <= 0x7E:
             rv.append(c)
         else:
-            rv.append("%sX%2x%s" % (esc, ord(c), esc))
+            rv.append("%sX%2x%s" % (esc, ord(c), esc))  # noqa: UP031
 
     return "".join(rv)
 
 
-def unescape(container, field, app_map=None):  # noqa: C901
+def unescape(container, field, app_map=None):
     """
     See: http://www.hl7standards.com/blog/2006/11/02/hl7-escape-sequences/
 

@@ -3,9 +3,9 @@ import socket
 import threading
 import time
 from argparse import Namespace
+from io import StringIO
 from shutil import rmtree
 from tempfile import mkdtemp
-from io import StringIO
 from unittest import TestCase
 from unittest.mock import Mock, call, patch
 
@@ -153,9 +153,8 @@ class MLLPClientTest(TestCase):
         self.client.socket.close.assert_called_once_with()
 
     def test_context_manager_exception(self):
-        with self.assertRaises(Exception):
-            with MLLPClient("localhost", 6666):
-                raise Exception()
+        with self.assertRaises(ValueError), MLLPClient("localhost", 6666):
+            raise ValueError()
 
         # socket.close should be called via the with statement
         self.client.socket.close.assert_called_once_with()
@@ -187,9 +186,11 @@ class MLLPClientTimeoutTest(TestCase):
             self.done.wait(5)
 
     def test_send_message_times_out(self):
-        with MLLPClient("127.0.0.1", self.port, timeout=0.2) as client:
-            with self.assertRaises(socket.timeout):
-                client.send_message(b"MSH|^~\\&|foo")
+        with (
+            MLLPClient("127.0.0.1", self.port, timeout=0.2) as client,
+            self.assertRaises(socket.timeout),
+        ):
+            client.send_message(b"MSH|^~\\&|foo")
 
 
 class MLLPClientSplitResponseTest(TestCase):
@@ -474,9 +475,9 @@ class MLLPSendTest(TestCase):
                 with (
                     patch("hl7.client.sys.argv", argv),
                     patch("sys.stderr", new_callable=StringIO) as err,
+                    self.assertRaises(SystemExit),
                 ):
-                    with self.assertRaises(SystemExit):
-                        mllp_send()
+                    mllp_send()
                 self.assertIn("timeout", err.getvalue())
                 self.assertFalse(self.mock_socket().connect.called)
 

@@ -169,7 +169,7 @@ def read_stream(stream):
             yield m.strip(SB + CR)
 
     if len(_buffer.strip()) > 0:
-        raise MLLPException("buffer not terminated: %s" % _buffer)
+        raise MLLPException(f"buffer not terminated: {_buffer}")
 
 
 def read_loose(stream):
