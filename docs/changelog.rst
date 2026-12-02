@@ -1,8 +1,10 @@
 Changelog
 =========
 
-0.5.1 - Unreleased
-------------------
+.. _changelog-0-5-1:
+
+0.5.1 - December 2026
+---------------------
 
 * ``hl7.__version__`` is now read from the installed package metadata, so the
   version is only set in ``pyproject.toml``.
@@ -11,6 +13,10 @@ Changelog
   ``uv sync`` for development.
 * Releases are published to PyPI from GitHub Actions with trusted publishing,
   and the ``make upload`` target is removed.
+* The documentation builds on `Read the Docs <https://python-hl7.readthedocs.io/>`_
+  again, with a ``.readthedocs.yaml``.
+* Added Documentation, Changelog and Issues links to the PyPI project page, and
+  marked the package as Production/Stable.
 * Removed ``commitizen``, ``MANIFEST.in``, ``.hgignore`` and ``docs/make.bat``.
 * ``LICENSE`` now uses the standard SPDX ``BSD-3-Clause`` wording (no change in
   terms), and the package metadata declares ``License-Expression: BSD-3-Clause``.
