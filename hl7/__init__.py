@@ -5,6 +5,8 @@
 * Source Code: http://github.com/johnpaulett/python-hl7
 """
 
+from importlib import metadata as _metadata
+
 from .accessor import Accessor
 from .containers import (
     Batch,
@@ -29,7 +31,11 @@ from .exceptions import (
 from .parser import parse, parse_batch, parse_file, parse_hl7
 from .util import generate_message_control_id, isbatch, isfile, ishl7, split_file
 
-__version__ = "0.5.1.dev0"
+try:
+    __version__ = _metadata.version("hl7")
+except _metadata.PackageNotFoundError:  # pragma: no cover
+    # running from a source checkout that is not installed
+    __version__ = "0.0.0.dev0"
 __author__ = "John Paulett"
 __email__ = "john -at- paulett.org"
 __license__ = "BSD"

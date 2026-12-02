@@ -20,10 +20,10 @@ virtual environment.  Initialize the environment and run tox::
 
     $ make init
     $ make tests
-      py311: commands succeeded
-      py310: commands succeeded
-      py39: commands succeeded
-      docs: commands succeeded
+      py311: OK
+      ...
+      py315: OK
+      docs: OK
       congratulations :)
 
 To run the test suite with a specific Python interpreter::
@@ -58,15 +58,23 @@ Commits should be free of warnings::
 Releases
 --------
 
-`Commitizen <https://commitizen-tools.github.io/commitizen/>`_ is used to
-manage project versions and the changelog.  After changes are merged to the
-main branch, bump the version and update ``docs/changelog.rst`` with::
+Releases are published to PyPI by the ``release`` GitHub Actions workflow,
+using PyPI trusted publishing.
 
-    $ make bump
+1. In a pull request, set the version and replace ``Unreleased`` in
+   ``docs/changelog.rst`` with the release date.  The version lives only in
+   ``pyproject.toml``; ``hl7.__version__`` is read from the installed package::
 
-This uses ``cz bump`` to update ``pyproject.toml`` and ``hl7/__init__.py`` with the new version.
+       $ make bump VERSION=0.5.1    # runs: uv version 0.5.1
 
-Build the release artifacts and publish to PyPI using::
+2. After it is merged, create the release, which tags ``main``::
 
-    $ make build
-    $ make upload
+       $ gh release create 0.5.1 --generate-notes
+
+3. Approve the ``pypi`` deployment in GitHub Actions.  The workflow checks the
+   tag matches the package version, runs the tests, builds, and publishes.
+
+``make upload`` (``uv build`` and ``uv publish``) remains as a manual fallback.
+
+After a release, start the next development version, e.g.
+``make bump VERSION=0.5.2.dev0``.

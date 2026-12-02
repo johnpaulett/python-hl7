@@ -9,7 +9,7 @@ SPHINXBUILD   = $(shell pwd)/.venv/bin/sphinx-build
 
 .venv: pyproject.toml uv.lock
 	which uv >/dev/null || python3 -m pip install -U uv
-	uv sync --extra dev
+	uv sync
 	touch -f .venv
 
 init: .venv
@@ -41,8 +41,6 @@ clean: clean-docs
 	rm -rf *.egg-info .mypy_cache coverage.xml .venv
 	find . -name "*.pyc" -type f -delete
 	find . -type d -empty -delete
-	# Legacy venv (remove eventually)
-	rm -rf env
 .PHONY: clean-python
 
 
@@ -69,6 +67,8 @@ upload:
 	$(UV) publish
 .PHONY: upload
 
-bump: .venv
-	$(BIN)/cz bump
+# Set the version, e.g. make bump VERSION=0.5.1
+bump:
+	@test -n "$(VERSION)" || (echo "usage: make bump VERSION=x.y.z"; exit 1)
+	$(UV) version $(VERSION)
 .PHONY: bump

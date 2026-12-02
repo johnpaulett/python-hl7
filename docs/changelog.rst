@@ -4,6 +4,13 @@ Changelog
 0.5.1 - Unreleased
 ------------------
 
+* ``hl7.__version__`` is now read from the installed package metadata, so the
+  version is only set in ``pyproject.toml``.
+* Development dependencies moved from the ``dev`` extra to a ``dev`` dependency
+  group (PEP 735), so ``pip install hl7[dev]`` no longer exists. Use
+  ``uv sync`` for development.
+* Releases are published to PyPI from GitHub Actions with trusted publishing.
+* Removed ``commitizen``, ``MANIFEST.in``, ``.hgignore`` and ``docs/make.bat``.
 
 .. _changelog-0-5-0:
 
