@@ -22,6 +22,30 @@ class ContainerTest(TestCase):
 
 
 class MessageTest(TestCase):
+    def test_accessor_error_messages(self):
+        # Pin the error messages raised for paths that do not exist. The key
+        # in the message is the normalized accessor key.
+        msg = hl7.parse(sample_hl7)
+        cases = [
+            ("PID.F99.R1.C2", "Field not present: PID.99.1.2"),
+            (
+                "PID.F3.R1.C2",
+                "Field reaches leaf node before completing path: PID.3.1.2",
+            ),
+            ("PID.F5.R1.C9.S2", "Component not present: PID.5.1.9.2"),
+        ]
+        for key, message in cases:
+            with self.subTest(key=key):
+                with self.assertRaises(IndexError) as cm:
+                    msg[key]
+                self.assertEqual(str(cm.exception), message)
+
+    def test_segments_missing_error_message(self):
+        msg = hl7.parse(sample_hl7)
+        with self.assertRaises(KeyError) as cm:
+            msg.segments("ZZZ")
+        self.assertEqual(cm.exception.args[0], "No ZZZ segments")
+
     def test_segments(self):
         msg = hl7.parse(sample_hl7)
         s = msg.segments("OBX")
