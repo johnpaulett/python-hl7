@@ -4,6 +4,16 @@ Changelog
 0.5.1 - Unreleased
 ------------------
 
+* ``hl7.__version__`` is now read from the installed package metadata, so the
+  version is only set in ``pyproject.toml``.
+* Development dependencies moved from the ``dev`` extra to a ``dev`` dependency
+  group (PEP 735), so ``pip install hl7[dev]`` no longer exists. Use
+  ``uv sync`` for development.
+* Releases are published to PyPI from GitHub Actions with trusted publishing,
+  and the ``make upload`` target is removed.
+* Removed ``commitizen``, ``MANIFEST.in``, ``.hgignore`` and ``docs/make.bat``.
+* ``LICENSE`` now uses the standard SPDX ``BSD-3-Clause`` wording (no change in
+  terms), and the package metadata declares ``License-Expression: BSD-3-Clause``.
 
 .. _changelog-0-5-0:
 
