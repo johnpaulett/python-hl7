@@ -24,6 +24,9 @@ Changelog
   ``start_hl7_server`` now closes the connection when its callback coroutine
   raises, as ``asyncio.start_server`` does.
   `python-hl7#120 <https://github.com/johnpaulett/python-hl7/issues/120>`_
+* Fixed :py:func:`hl7.util.escape` (and ``Container.escape``) hex escapes for
+  characters below ``0x10``, such as ``\n`` and ``\t``. They were padded with a
+  space (``\X a\``) instead of a zero (``\X0a\``).
 
 .. _changelog-0-5-1:
 
