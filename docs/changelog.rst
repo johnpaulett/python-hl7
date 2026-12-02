@@ -8,6 +8,9 @@ Changelog
   modules, not their file paths, so they follow ``logging.getLogger("hl7")``
   configuration.
 * Switched ``ruff`` linting to its default rule set.
+* Fixed :py:func:`hl7.util.escape` (and ``Container.escape``) hex escapes for
+  characters below ``0x10``, such as ``\n`` and ``\t``. They were padded with a
+  space (``\X a\``) instead of a zero (``\X0a\``).
 
 .. _changelog-0-5-1:
 

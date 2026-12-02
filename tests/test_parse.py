@@ -393,6 +393,22 @@ class ParseTest(TestCase):
         self.assertEqual(msg.escape("áéíóú"), "\\Xe1\\\\Xe9\\\\Xed\\\\Xf3\\\\Xfa\\")
         self.assertEqual(msg.escape("äsdf"), "\\Xe4\\sdf")
 
+    def test_escape_control_characters(self):
+        # Hex escapes are always two digits. Characters below 0x10 used to be
+        # space padded, e.g. "\n" became "\X a\" instead of "\X0a\".
+        msg = hl7.parse(rep_sample_hl7)
+
+        self.assertEqual(msg.escape("\x00"), "\\X00\\")
+        self.assertEqual(msg.escape("a\tb"), "a\\X09\\b")
+        self.assertEqual(msg.escape("a\nb"), "a\\X0a\\b")
+        self.assertEqual(msg.escape("\x1f"), "\\X1f\\")
+        # \r keeps its own escape sequence
+        self.assertEqual(msg.escape("a\rb"), "a\\.br\\b")
+
+        for text in ["\x00", "a\tb", "a\nb", "\x1f", "a\rb"]:
+            with self.subTest(text=text):
+                self.assertEqual(msg.unescape(msg.escape(text)), text)
+
     def test_file(self):
         # Extract message from file
         self.assertTrue(hl7.isfile(sample_file))
