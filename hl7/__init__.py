@@ -38,8 +38,8 @@ except _metadata.PackageNotFoundError:  # pragma: no cover
     __version__ = "0.0.0.dev0"
 __author__ = "John Paulett"
 __email__ = "john -at- paulett.org"
-__license__ = "BSD"
-__copyright__ = "Copyright 2011, John Paulett <john -at- paulett.org>"
+__license__ = "BSD-3-Clause"
+__copyright__ = "Copyright 2009-2026, John Paulett <john -at- paulett.org>"
 
 #: This is the HL7 Null value. It means that a field is present and blank.
 NULL = '""'

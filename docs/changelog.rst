@@ -11,6 +11,8 @@ Changelog
   ``uv sync`` for development.
 * Releases are published to PyPI from GitHub Actions with trusted publishing.
 * Removed ``commitizen``, ``MANIFEST.in``, ``.hgignore`` and ``docs/make.bat``.
+* ``LICENSE`` now uses the standard SPDX ``BSD-3-Clause`` wording (no change in
+  terms), and the package metadata declares ``License-Expression: BSD-3-Clause``.
 
 .. _changelog-0-5-0:
 

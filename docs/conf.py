@@ -43,7 +43,7 @@ master_doc = "index"
 
 # General information about the project.
 project = "python-hl7"
-copyright = "2011-{}, John Paulett".format(date.today().year)
+copyright = "2009-{}, John Paulett".format(date.today().year)
 
 # The version info for the project you're documenting, acts as replacement for
 # |version| and |release|, also used in various other places throughout the
@@ -228,7 +228,7 @@ man_pages = [("mllp_send", "mllp_send", "MLLP network client", ["John Paulett"],
 epub_title = "python-hl7"
 epub_author = "John Paulett"
 epub_publisher = "John Paulett"
-epub_copyright = "2011, John Paulett"
+epub_copyright = copyright
 
 # The language of the text. It defaults to the language option
 # or en if the language is not set.
