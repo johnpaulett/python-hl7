@@ -29,9 +29,8 @@ class _UTCOffset(datetime.tzinfo):
 
     def tzname(self, dt):
         minutes = abs(self.minutes)
-        return "{0}{1:02}{2:02}".format(
-            "-" if self.minutes < 0 else "+", minutes // 60, minutes % 60
-        )
+        sign = "-" if self.minutes < 0 else "+"
+        return f"{sign}{minutes // 60:02}{minutes % 60:02}"
 
     def dst(self, dt):
         return datetime.timedelta(0)
@@ -51,7 +50,7 @@ def parse_datetime(value):
     # Split off optional timezone
     dt_match = DTM_TZ_RE.match(value)
     if not dt_match:
-        raise ValueError("Malformed HL7 datetime {0}".format(value))
+        raise ValueError(f"Malformed HL7 datetime {value}")
     dtm = dt_match.group(1)
     tzh = dt_match.group(2)
     tzm = dt_match.group(3)
@@ -68,7 +67,7 @@ def parse_datetime(value):
     if precision >= 4:
         year = int(dtm[0:4])
     else:
-        raise ValueError("Malformed HL7 datetime {0}".format(value))
+        raise ValueError(f"Malformed HL7 datetime {value}")
 
     if precision >= 6:
         month = int(dtm[4:6])

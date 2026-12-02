@@ -5,6 +5,25 @@ from hl7.datatypes import _UTCOffset, parse_datetime
 
 
 class DatetimeTest(TestCase):
+    def test_parse_datetime_malformed(self):
+        for value in ["bogus", "201", "+0500"]:
+            with self.subTest(value=value):
+                with self.assertRaises(ValueError) as cm:
+                    parse_datetime(value)
+                self.assertEqual(str(cm.exception), f"Malformed HL7 datetime {value}")
+
+    def test_tzname(self):
+        # _UTCOffset.tzname is +/-HHMM, zero padded
+        for minutes, name in [
+            (0, "+0000"),
+            (330, "+0530"),
+            (-570, "-0930"),
+            (-1, "-0001"),
+            (840, "+1400"),
+        ]:
+            with self.subTest(minutes=minutes):
+                self.assertEqual(_UTCOffset(minutes).tzname(None), name)
+
     def test_parse_date(self):
         self.assertEqual(datetime(1901, 2, 13), parse_datetime("19010213"))
 

@@ -458,9 +458,8 @@ class ParseTest(TestCase):
     def test_only_segment_terminators(self):
         # Already handled by the strip() in parse; pinned here as a guard.
         for text in ["", "\r", "\r\r", "\r\n\r\n", "\n\n"]:
-            with self.subTest(text=text):
-                with self.assertRaises(ParseException):
-                    hl7.parse(text)
+            with self.subTest(text=text), self.assertRaises(ParseException):
+                hl7.parse(text)
 
     def test_parse_hl7_empty_segment_line(self):
         msg = hl7.parse_hl7(sample_hl7.replace("\rPID", "\r\rPID"))

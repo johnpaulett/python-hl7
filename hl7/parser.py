@@ -180,9 +180,7 @@ def parse_batch(lines, encoding="utf-8", factory=Factory):
             messages.append(line)
         else:
             if not messages:
-                raise ParseException(
-                    "Segment received before message header {}".format(line)
-                )
+                raise ParseException(f"Segment received before message header {line}")
             messages[-1] += line
     return _create_batch(batch, messages, encoding, factory)
 
@@ -210,7 +208,7 @@ def _create_file(file, batches, encoding, factory):
     return parsed
 
 
-def parse_file(lines, encoding="utf-8", factory=Factory):  # noqa: C901
+def parse_file(lines, encoding="utf-8", factory=Factory):
     """Returns a instance of the :py:class:`hl7.File` that allows
     indexed access to the batches.
 
@@ -280,13 +278,13 @@ def parse_file(lines, encoding="utf-8", factory=Factory):  # noqa: C901
             if in_batch:
                 if not batches[-1][1]:
                     raise ParseException(
-                        "Segment received before message header {}".format(line)
+                        f"Segment received before message header {line}"
                     )
                 batches[-1][1][-1] += line
             else:
                 if not messages:
                     raise ParseException(
-                        "Segment received before message header {}".format(line)
+                        f"Segment received before message header {line}"
                     )
                 messages[-1] += line
     if messages:  # add the default batch, if we have one
@@ -348,7 +346,7 @@ def create_parse_plan(strmsg, factory=Factory):
     # Extract the rest of the separators. Defaults used if not present.
     if strmsg[:3] not in ("MSH", "FHS", "BHS"):
         raise ParseException(
-            "First segment is {}, must be one of MSH, FHS or BHS".format(strmsg[:3])
+            f"First segment is {strmsg[:3]}, must be one of MSH, FHS or BHS"
         )
     sep0 = strmsg[3]
     seps = list(strmsg[3 : strmsg.find(sep0, 4)])

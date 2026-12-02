@@ -4,6 +4,10 @@ Changelog
 0.5.2 - Unreleased
 ------------------
 
+* The ``hl7.containers`` and ``hl7.util`` loggers are now named after their
+  modules, not their file paths, so they follow ``logging.getLogger("hl7")``
+  configuration.
+* Switched ``ruff`` linting to its default rule set.
 
 .. _changelog-0-5-1:
 
