@@ -1,4 +1,4 @@
-.PHONY: init test tests build docs lint upload bump
+.PHONY: init test tests build docs lint bump
 
 BIN = .venv/bin
 PYTHON = $(BIN)/python
@@ -60,12 +60,6 @@ format: .venv
 	$(BIN)/ruff format $(RUFF_FORMAT_ARGS) hl7 tests
 
 .PHONY: format
-
-upload:
-	rm -rf dist
-	$(UV) build
-	$(UV) publish
-.PHONY: upload
 
 # Set the version, e.g. make bump VERSION=0.5.1
 bump:

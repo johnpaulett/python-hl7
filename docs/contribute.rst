@@ -74,7 +74,8 @@ using PyPI trusted publishing.
 3. Approve the ``pypi`` deployment in GitHub Actions.  The workflow checks the
    tag matches the package version, runs the tests, builds, and publishes.
 
-``make upload`` (``uv build`` and ``uv publish``) remains as a manual fallback.
+Releases are not uploaded from a local machine.  ``make build`` builds the
+sdist and wheel locally if you want to check them.
 
 After a release, start the next development version, e.g.
 ``make bump VERSION=0.5.2.dev0``.
