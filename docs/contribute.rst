@@ -74,6 +74,11 @@ using PyPI trusted publishing.
 3. Approve the ``pypi`` deployment in GitHub Actions.  The workflow checks the
    tag matches the package version, runs the tests, builds, and publishes.
 
+4. Read the Docs activates the new tag with an automation rule, and ``stable``
+   follows the newest release.  If the version has not appeared after a few
+   minutes, rebuild ``latest`` from the project's Versions page, which makes
+   Read the Docs pick up new tags.
+
 Releases are not uploaded from a local machine.  ``make build`` builds the
 sdist and wheel locally if you want to check them.
 
