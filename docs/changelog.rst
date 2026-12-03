@@ -8,6 +8,13 @@ Changelog
   modules, not their file paths, so they follow ``logging.getLogger("hl7")``
   configuration.
 * Switched ``ruff`` linting to its default rule set.
+* Documented how to build and change messages, and escape values, in a
+  "Building a message" section of the docs.
+  `python-hl7#61 <https://github.com/johnpaulett/python-hl7/issues/61>`_,
+  `python-hl7#63 <https://github.com/johnpaulett/python-hl7/issues/63>`_.
+* Added tests that ``hl7.client.read_stream`` reassembles messages longer than
+  its read size or split across reads.
+  `python-hl7#17 <https://github.com/johnpaulett/python-hl7/issues/17>`_.
 
 .. _changelog-0-5-1:
 

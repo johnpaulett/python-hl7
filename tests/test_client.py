@@ -3,7 +3,7 @@ import socket
 import threading
 import time
 from argparse import Namespace
-from io import StringIO
+from io import BytesIO, StringIO
 from shutil import rmtree
 from tempfile import mkdtemp
 from unittest import TestCase
@@ -14,12 +14,14 @@ from hl7 import __version__ as hl7_version
 from hl7.client import (
     CR,
     EB,
+    FF,
     RECV_BUFFER,
     SB,
     MLLPClient,
     MLLPException,
     _positive_timeout,
     mllp_send,
+    read_stream,
 )
 
 # a server response, wrapped in its MLLP container
@@ -484,6 +486,64 @@ class MLLPSendTest(TestCase):
     def test_positive_timeout_accepts_seconds(self):
         self.assertEqual(_positive_timeout("2.5"), 2.5)
         self.assertEqual(_positive_timeout("10"), 10.0)
+
+
+class ReadStreamTest(TestCase):
+    """read_stream must reassemble messages that span several reads."""
+
+    @staticmethod
+    def make_message(number, size):
+        # a segment-shaped body of exactly `size` bytes
+        body = f"MSH|^~\\&|APP|FAC|||||ADT^A01|{number}|P|2.4\rPID|1|"
+        return (body + "X" * size).encode()[:size]
+
+    def test_message_longer_than_recv_buffer(self):
+        # regression test for issue #17
+        message = self.make_message(1, RECV_BUFFER * 3 + 100)
+        stream = BytesIO(SB + message + EB + CR)
+
+        self.assertEqual(list(read_stream(stream)), [message])
+
+    def test_messages_split_across_chunk_boundaries(self):
+        messages = [
+            self.make_message(1, RECV_BUFFER - 10),
+            self.make_message(2, RECV_BUFFER + 10),
+            self.make_message(3, 50),
+            self.make_message(4, RECV_BUFFER * 2),
+        ]
+        stream = BytesIO(b"".join(SB + m + EB + CR for m in messages))
+
+        self.assertEqual(list(read_stream(stream)), messages)
+
+    def test_short_reads(self):
+        # a stream may return fewer bytes than asked for
+        class OneByteStream:
+            def __init__(self, data):
+                self.stream = BytesIO(data)
+
+            def read(self, size):
+                return self.stream.read(1)
+
+        messages = [self.make_message(1, 120), self.make_message(2, 80)]
+        stream = OneByteStream(b"".join(SB + m + EB + CR for m in messages))
+
+        self.assertEqual(list(read_stream(stream)), messages)
+
+    def test_form_feed_separated_messages_across_chunks(self):
+        messages = [
+            self.make_message(1, RECV_BUFFER + 500),
+            self.make_message(2, RECV_BUFFER - 100),
+            self.make_message(3, 300),
+        ]
+        stream = BytesIO(b"".join(m + FF for m in messages))
+
+        self.assertEqual(list(read_stream(stream)), messages)
+
+    def test_unterminated_message_raises(self):
+        stream = BytesIO(SB + self.make_message(1, RECV_BUFFER + 10))
+
+        with self.assertRaises(MLLPException):
+            list(read_stream(stream))
 
 
 class FakeStream:
