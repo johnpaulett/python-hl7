@@ -8,6 +8,9 @@ Changelog
   modules, not their file paths, so they follow ``logging.getLogger("hl7")``
   configuration.
 * Switched ``ruff`` linting to its default rule set.
+* ``mllp_send`` reading from stdin no longer fails with ``TypeError``: it now
+  reads bytes from ``sys.stdin.buffer``, which also keeps the ``\r`` segment
+  separators intact where text-mode stdin would translate newlines.
 
 .. _changelog-0-5-1:
 
