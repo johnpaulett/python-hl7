@@ -142,7 +142,11 @@ def stdout(content):
 
 
 def stdin():
-    return sys.stdin
+    # read_stream works on bytes, so read the binary buffer under sys.stdin.
+    # A text stream with newline translation (Windows stdin, for one) can also
+    # turn the "\r" segment separators into "\n". A sys.stdin that was already
+    # replaced with a binary stream has no buffer and is used as is.
+    return getattr(sys.stdin, "buffer", sys.stdin)
 
 
 def stderr():
