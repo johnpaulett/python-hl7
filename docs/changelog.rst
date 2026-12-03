@@ -8,6 +8,9 @@ Changelog
   modules, not their file paths, so they follow ``logging.getLogger("hl7")``
   configuration.
 * Switched ``ruff`` linting to its default rule set.
+* :py:meth:`hl7.Segment.extract_field` returns BHS-2 and FHS-2 (the batch and
+  file encoding characters) unchanged, as it already did for MSH-2. They were
+  unescaped, so ``^~\&`` came back as ``^~``.
 
 .. _changelog-0-5-1:
 
