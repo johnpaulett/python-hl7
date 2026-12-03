@@ -686,7 +686,8 @@ class Segment(Container):
             if component_num == 1 and subcomponent_num == 1:
                 return (
                     rep
-                    if accessor.segment == "MSH" and accessor.field_num in (1, 2)
+                    if accessor.segment in ("MSH", "BHS", "FHS")
+                    and accessor.field_num in (1, 2)
                     else unescape(self, rep)
                 )
             raise IndexError(
