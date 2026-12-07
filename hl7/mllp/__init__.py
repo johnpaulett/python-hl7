@@ -1,4 +1,5 @@
 from .exceptions import InvalidBlockError, MessageTooLargeError
+from .server import serve_hl7
 from .streams import (
     DEFAULT_LIMIT,
     HL7StreamProtocol,
@@ -20,5 +21,6 @@ __all__ = [
     "MLLPStreamWriter",
     "MessageTooLargeError",
     "open_hl7_connection",
+    "serve_hl7",
     "start_hl7_server",
 ]
