@@ -8,6 +8,22 @@ Changelog
   modules, not their file paths, so they follow ``logging.getLogger("hl7")``
   configuration.
 * Switched ``ruff`` linting to its default rule set.
+* ``hl7.mllp``: the default stream ``limit`` is now 16 MiB
+  (:py:data:`hl7.mllp.DEFAULT_LIMIT`) instead of asyncio's 64 KiB, so messages
+  with embedded documents are accepted. A block over the limit raises the new
+  :py:class:`hl7.mllp.MessageTooLargeError` (still a ``ValueError``) and is
+  discarded, so the next message on the connection can be read.
+  `python-hl7#118 <https://github.com/johnpaulett/python-hl7/issues/118>`_
+* ``hl7.mllp``: ``readblock()`` discards bytes before the *<VT>* start block
+  character, such as a ``\n`` a sender writes between messages, instead of
+  raising :py:class:`hl7.mllp.InvalidBlockError` and losing the message.
+  `python-hl7#119 <https://github.com/johnpaulett/python-hl7/issues/119>`_
+* ``hl7.mllp``: added an optional ``timeout`` to ``start_hl7_server``,
+  ``open_hl7_connection`` and the stream readers. ``readblock()`` and
+  ``readmessage()`` raise ``TimeoutError`` if no complete block arrives in time.
+  ``start_hl7_server`` now closes the connection when its callback coroutine
+  raises, as ``asyncio.start_server`` does.
+  `python-hl7#120 <https://github.com/johnpaulett/python-hl7/issues/120>`_
 
 .. _changelog-0-5-1:
 
