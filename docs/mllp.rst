@@ -123,3 +123,53 @@ HL7 Receiver
 
 
     aiorun.run(main(), stop_on_unhandled_errors=True)
+
+
+Limits, framing and timeouts
+----------------------------
+
+.. versionchanged:: 0.5.2
+
+**Size limit.** ``limit`` is the largest MLLP block, in bytes, that
+:py:func:`~hl7.mllp.start_hl7_server`, :py:func:`~hl7.mllp.open_hl7_connection`
+and the stream readers accept. It defaults to
+:py:data:`hl7.mllp.DEFAULT_LIMIT` (16 MiB). Messages often go well past
+asyncio's own 64 KiB default, for example an ORU^R01 with a base64 encoded PDF
+or image in an OBX segment of type ED. The limit is still bounded so a
+misbehaving peer cannot use up all the memory; raise it if you expect bigger
+messages.
+
+A block over the limit raises :py:class:`hl7.mllp.MessageTooLargeError` (a
+subclass of both :py:class:`hl7.mllp.InvalidBlockError` and ``ValueError``).
+The rest of the oversized block is read and discarded, so the connection stays
+in sync and the next ``readmessage()`` returns the next message. A receiver can
+log the error and reply with an ``AE`` acknowledgment.
+
+**Framing tolerance.** Some senders write a stray byte between messages, most
+often ``\n`` or ``\r`` after the *<FS><CR>* that ends a block. Bytes before the
+*<VT>* start block character are discarded, and logged on the
+``hl7.mllp.streams`` logger (``DEBUG`` for whitespace, ``WARNING`` for anything
+else). A block with no *<VT>* at all still raises
+:py:class:`hl7.mllp.InvalidBlockError`.
+
+**Timeouts.** Pass ``timeout`` (in seconds) to
+:py:func:`~hl7.mllp.start_hl7_server` or
+:py:func:`~hl7.mllp.open_hl7_connection` to bound how long ``readmessage()`` and
+``readblock()`` wait for a complete block. When it passes, ``TimeoutError`` is
+raised. Without a timeout, a peer that connects and goes silent, or sends half
+a block and stops, holds its connection open forever. The default is ``None``
+(wait forever), so existing receivers that keep idle connections open are not
+affected.
+
+If a ``start_hl7_server`` callback coroutine raises, including with this
+``TimeoutError``, the connection is closed and the exception is passed to the
+event loop's exception handler.
+
+.. code:: python
+
+    server = await start_hl7_server(
+        process_hl7_messages,
+        port=2575,
+        limit=32 * 1024 * 1024,  # 32 MiB
+        timeout=300,  # close connections idle for 5 minutes
+    )

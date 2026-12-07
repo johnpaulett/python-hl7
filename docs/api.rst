@@ -78,10 +78,20 @@ MLLP Asyncio
 
 .. autofunction:: hl7.mllp.start_hl7_server
 
+.. autodata:: hl7.mllp.DEFAULT_LIMIT
+
 .. autoclass:: hl7.mllp.HL7StreamReader
    :members: readmessage
 
 .. autoclass:: hl7.mllp.HL7StreamWriter
    :members: writemessage
 
+.. autoclass:: hl7.mllp.MLLPStreamReader
+   :members: readblock
+
+.. autoclass:: hl7.mllp.MLLPStreamWriter
+   :members: writeblock
+
 .. autoclass:: hl7.mllp.InvalidBlockError
+
+.. autoclass:: hl7.mllp.MessageTooLargeError
