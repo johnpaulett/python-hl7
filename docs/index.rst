@@ -278,6 +278,10 @@ available::
 
     sudo apt-get install python-hl7
 
+For recent versions of Fedora, install *python-hl7* package using::
+
+    sudo dnf install python-hl7
+
 Links
 -----
 
