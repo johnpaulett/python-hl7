@@ -1,4 +1,16 @@
+import re
 from collections import namedtuple
+
+# PID-3[2].1.2 or OBX[2]-5: segment, optional [segment repeat], then -field,
+# optional [field repetition], .component and .subcomponent
+_DASH_KEY = re.compile(
+    r"^(?P<segment>[A-Za-z0-9]{3})"
+    r"(?:\[(?P<segment_num>\d+)\])?"
+    r"(?:-(?P<field_num>\d+)"
+    r"(?:\[(?P<repeat_num>\d+)\])?"
+    r"(?:\.(?P<component_num>\d+)"
+    r"(?:\.(?P<subcomponent_num>\d+))?)?)?$"
+)
 
 
 class Accessor(
@@ -63,7 +75,21 @@ class Accessor(
     def parse_key(cls, key):
         """Create an Accessor by parsing an accessor key.
 
-        The key is defined as:
+        Two notations are accepted. The common HL7 notation, used by most
+        specifications and interface engines:
+
+            |   SEG[n]-F[R].C.S
+            |
+            |   PID-3          PID, field 3
+            |   PID-3[2]       field 3, repetition 2
+            |   PID-3[2].1     field 3, repetition 2, component 1
+            |   PID-3.1.2      field 3, component 1, sub-component 2
+            |   OBX[2]-5       the second OBX segment, field 5
+
+        When a component is given without a repetition (``PID-3.1``), the
+        first repetition is used. So ``PID-3.1`` is the same as ``PID.3.1.1``.
+
+        And the dotted notation, which :py:attr:`key` returns:
 
             |   SEG[n]-Fn-Rn-Cn-Sn
             |       F   Field
@@ -83,6 +109,9 @@ class Accessor(
             |   C2  (component 2 counting from 1)
             |   S2  (component 2 counting from 1)
         """
+
+        if "-" in key or "[" in key:
+            return cls._parse_dash_key(key)
 
         def parse_part(keyparts, index, prefix):
             if len(keyparts) > index:
@@ -106,3 +135,22 @@ class Accessor(
         return cls(
             segment, segment_num, field_num, repeat_num, component_num, subcomponent_num
         )
+
+    @classmethod
+    def _parse_dash_key(cls, key):
+        match = _DASH_KEY.match(key.strip())
+        if match is None:
+            raise ValueError(f"Invalid accessor key: {key!r}")
+        parts = match.groupdict()
+        nums = {
+            name: int(value) if value is not None else None
+            for name, value in parts.items()
+            if name != "segment"
+        }
+        if any(num == 0 for num in nums.values()):
+            raise ValueError(f"Accessor indexes start from 1: {key!r}")
+        if nums["component_num"] is not None and nums["repeat_num"] is None:
+            nums["repeat_num"] = 1
+        if nums["segment_num"] is None:
+            nums["segment_num"] = 1
+        return cls(parts["segment"], **nums)
