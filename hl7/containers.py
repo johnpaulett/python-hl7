@@ -2,6 +2,7 @@ import datetime
 import logging
 
 from .accessor import Accessor
+from .ack import AckError, AckMode, _uses_legacy_err
 from .exceptions import (
     MalformedBatchException,
     MalformedFileException,
@@ -535,7 +536,12 @@ class Message(Container):
         return unescape(self, field, app_map)
 
     def create_ack(
-        self, ack_code="AA", message_id=None, application=None, facility=None
+        self,
+        ack_code="AA",
+        message_id=None,
+        application=None,
+        facility=None,
+        error=None,
     ):
         """
         Create an hl7 ACK response :py:class:`hl7.Message`, per spec 2.9.2, for this message.
@@ -545,10 +551,25 @@ class Message(Container):
         ``ack_code`` options are one of `AA` (Application Accept), `AR` (Application Reject),
         `AE` (Application Error), `CA` (Commit Accept - Enhanced Mode),
         `CR` (Commit Reject - Enhanced Mode), or `CE` (Commit Error - Enhanced Mode)
-        (see HL7 Table 0008 - Acknowledgment Code)
+        (see HL7 Table 0008 - Acknowledgment Code, :py:class:`hl7.ack.AckCode`)
         ``message_id`` control message ID for ACK, defaults to unique generated ID
         ``application`` name of sending application, defaults to receiving application of message
         ``facility`` name of sending facility, defaults to receiving facility of message
+        ``error`` an :py:class:`hl7.ack.AckError`, or a list of them, to report
+        in an ERR segment. The layout follows this message's version (MSH-12):
+
+        * v2.5 and later: one ERR segment per error, with ERR-2 (error
+          location), ERR-3 (HL7 error code, Table 0357), ERR-4 (severity) and
+          ERR-8 (user message, the error's ``text``).
+        * v2.3 and v2.4 (and earlier): one ERR segment with a repetition of
+          ERR-1 (``segment^sequence^field^code``) per error, and MSA-3 set to
+          the first error's text (or its code's description).
+
+        The error text is escaped. It goes back to the sender and usually
+        lands in its logs, so it should not echo message content.
+
+        .. versionchanged:: 0.5.2
+           Added ``error``.
         """
         source_msh = self.segment("MSH")
         msh = self.create_segment([self.create_field(["MSH"])])
@@ -584,9 +605,87 @@ class Message(Container):
         msa = self.create_segment([self.create_field(["MSA"])])
         msa.assign_field(str(ack_code), 1)
         msa.assign_field(str(source_msh(10)), 2)
-        ack = self.create_message([msh, msa])
+        segments = [msh, msa]
 
-        return ack
+        if error is not None:
+            errors = [error] if isinstance(error, AckError) else list(error)
+            if errors:
+                version = self.extract_field("MSH", 1, 12, 1, 1)
+                if _uses_legacy_err(version):
+                    segments.append(self._create_legacy_err(msa, errors))
+                else:
+                    segments.extend(self._create_err(e) for e in errors)
+
+        return self.create_message(segments)
+
+    def _create_err(self, error):
+        """ERR segment for v2.5+: ERR-2, ERR-3, ERR-4 and ERR-8."""
+        err = self.create_segment([self.create_field(["ERR"])])
+        accessor = error.accessor
+        if accessor is not None:
+            # ERR-2 Error Location (ERL)
+            for i, value in enumerate(
+                [
+                    accessor.segment,
+                    accessor.segment_num,
+                    accessor.field_num,
+                    accessor.repeat_num,
+                    accessor.component_num,
+                    accessor.subcomponent_num,
+                ],
+                start=1,
+            ):
+                if value is not None:
+                    err.assign_field(str(value), 2, 1, i)
+        # ERR-3 HL7 Error Code (CWE)
+        err.assign_field(str(int(error.code)), 3, 1, 1)
+        if error.code_text:
+            err.assign_field(error.code_text, 3, 1, 2)
+            err.assign_field("HL70357", 3, 1, 3)
+        # ERR-4 Severity
+        err.assign_field(str(error.severity), 4)
+        # ERR-8 User Message
+        if error.text:
+            err.assign_field(self.escape(error.text), 8)
+        return err
+
+    def _create_legacy_err(self, msa, errors):
+        """ERR segment for v2.3/v2.4: a repetition of ERR-1 per error, and
+        MSA-3 text."""
+        err = self.create_segment([self.create_field(["ERR"])])
+        for rep, error in enumerate(errors, start=1):
+            # ERR-1 Error Code and Location (ELD)
+            accessor = error.accessor
+            if accessor is not None:
+                err.assign_field(accessor.segment, 1, rep, 1)
+                err.assign_field(str(accessor.segment_num), 1, rep, 2)
+                if accessor.field_num is not None:
+                    err.assign_field(str(accessor.field_num), 1, rep, 3)
+            # ERR-1.4 Code Identifying Error (CE)
+            err.assign_field(str(int(error.code)), 1, rep, 4, 1)
+            if error.code_text:
+                err.assign_field(error.code_text, 1, rep, 4, 2)
+                err.assign_field("HL70357", 1, rep, 4, 3)
+        first = errors[0]
+        text = first.text or first.code_text
+        if text:
+            msa.assign_field(self.escape(text), 3)
+        return err
+
+    def ack_mode(self):
+        """Return the acknowledgments the sender of this message asked for,
+        from MSH-15 (accept acknowledgment type) and MSH-16 (application
+        acknowledgment type), as an :py:class:`hl7.ack.AckMode`.
+
+        >>> h.ack_mode().original
+        True
+
+        .. versionadded:: 0.5.2
+        """
+        return AckMode(
+            self.extract_field("MSH", 1, 15, 1, 1).strip().upper(),
+            self.extract_field("MSH", 1, 16, 1, 1).strip().upper(),
+        )
 
     def __str__(self):
         """Join the child containers into a single string, separated

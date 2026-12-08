@@ -7,6 +7,7 @@
 
 from importlib import metadata as _metadata
 
+from . import ack
 from .accessor import Accessor
 from .containers import (
     Batch,
@@ -62,6 +63,7 @@ __all__ = [
     "Repetition",
     "Segment",
     "Sequence",
+    "ack",
     "generate_message_control_id",
     "isbatch",
     "isfile",

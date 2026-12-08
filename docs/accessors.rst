@@ -80,6 +80,35 @@ You can also access values using :py:class:`hl7.Accessor`, or by directly callin
     >>> h.extract_field('PID', 1, 2, 1, 1)
     'Component1'
 
+Keys can also use the notation common in HL7 specifications and interface
+engines: the field after a dash, the repetition in brackets, then dotted
+component and sub-component numbers. A segment repeat goes in brackets after
+the segment ID (``OBX[2]-5``). When a component is given without a repetition,
+the first repetition is used.
+
+.. versionadded:: 0.5.2
+
+.. doctest::
+
+    >>> h['PID-2.1']
+    'Component1'
+
+    >>> h['PID-3[1].2.2']
+    'Sub-Component2'
+
+    >>> h['PID-4[2]']
+    'Repeat2'
+
+    >>> hl7.Accessor.parse_key('PID-3[1].2.2')
+    Accessor(segment='PID', segment_num=1, field_num=3, repeat_num=1, component_num=2, subcomponent_num=2)
+
+:py:attr:`hl7.Accessor.key` still returns the dotted notation.
+
+.. doctest::
+
+    >>> hl7.Accessor.parse_key('OBX[2]-5').key
+    'OBX2.5'
+
 All values should be accessed in this manner. Even if a field is marked as being
 non-repeating a repeat of "1" should be specified as later version messages
 could have a repeating value.
