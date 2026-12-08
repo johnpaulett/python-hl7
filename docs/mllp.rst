@@ -69,6 +69,65 @@ HL7 Sender
 HL7 Receiver
 ------------
 
+.. versionadded:: 0.5.2
+
+:py:func:`hl7.mllp.serve_hl7` runs the usual receiver loop for you. Give it a
+handler that takes an :py:class:`hl7.Message` and returns the ACK to send:
+
+.. code:: python
+
+    import asyncio
+
+    import hl7
+    from hl7.ack import AckCode, AckError, ErrorCode
+    from hl7.mllp import serve_hl7
+
+
+    async def handle(message):
+        if message["MSH.9.1.1"] != "ADT":
+            return message.create_ack(
+                AckCode.AR, error=AckError(ErrorCode.UNSUPPORTED_MESSAGE_TYPE)
+            )
+        await store(message)  # your code
+        return message.create_ack()
+
+
+    async def main():
+        server = await serve_hl7(handle, port=2575, timeout=300)
+        async with server:
+            await server.serve_forever()
+
+
+    asyncio.run(main())
+
+On each connection, ``serve_hl7`` reads one message, awaits the handler, writes
+the ACK it returns, and only then reads the next message. Senders wait for each
+ACK, and handling messages from one connection concurrently could reorder the
+ACKs and the work behind them. Separate connections are handled concurrently.
+
+* If the handler returns ``None``, an ``AA`` ACK is sent.
+* A plain (non-async) handler is run with :py:func:`asyncio.to_thread`, so it
+  can block on a database or ORM without stalling other connections.
+* If the handler raises, the exception is logged on the ``hl7.mllp.server``
+  logger and an ``AE`` ACK is sent with ERR code 207 (Application internal
+  error), so the sender can retry. The exception text is not sent.
+* A message over ``limit``, a block without a *<VT>*, or a message that can't
+  be decoded or parsed gets an ``AR`` ACK with an ERR segment, and the
+  connection carries on with the next message. Resending it would fail the
+  same way, so ``AR`` tells the sender not to, rather than letting one bad
+  message block its queue. If its MSH can't be read, MSA-2 is empty.
+* ``timeout`` closes a connection that sends no complete message for that many
+  seconds. ``limit``, ``encoding`` and ``encoding_errors`` work as for
+  :py:func:`~hl7.mllp.start_hl7_server` (see below).
+
+See :doc:`ack` for building ACKs with ERR segments.
+
+Low-level receiver
+^^^^^^^^^^^^^^^^^^
+
+For full control, :py:func:`hl7.mllp.start_hl7_server` gives your callback the
+reader and writer for each connection:
+
 .. code:: python
 
     import asyncio

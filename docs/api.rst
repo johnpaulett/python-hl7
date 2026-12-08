@@ -78,6 +78,8 @@ MLLP Asyncio
 
 .. autofunction:: hl7.mllp.open_hl7_connection
 
+.. autofunction:: hl7.mllp.serve_hl7
+
 .. autofunction:: hl7.mllp.start_hl7_server
 
 .. autodata:: hl7.mllp.DEFAULT_LIMIT
