@@ -356,6 +356,29 @@ class ParseTest(TestCase):
         self.assertEqual(msg2["MSH.21.1.1"], "COMPONENT 21.1.1")
         self.assertEqual(msg2["MSH.21.1.2.4"], "SUBCOMPONENT 21.1.2.4")
 
+    def test_assign_below_plain_value(self):
+        # Assigning a component or sub-component of a field that holds a
+        # plain value used to raise TypeError ('str' object is not callable),
+        # or AttributeError for an empty field. A plain value is the first
+        # component (and sub-component), so it is kept.
+        cases = [
+            ("PID|1||||Old", "PID-5.2", "PID|1||||Old^New"),
+            ("PID|1||||Old", "PID-5.1", "PID|1||||New"),
+            ("PID|1||||Old", "PID-5.1.2", "PID|1||||Old&New"),
+            ("PID|1||||Old", "PID-5.2.2", "PID|1||||Old^&New"),
+            ("PID|1||A^B~C", "PID-3[2].1.2", "PID|1||A^B~C&New"),
+            ("PID|1||A^B~C", "PID-3[1].2.2", "PID|1||A^B&New~C"),
+            ("PID|1||", "PID-3.2", "PID|1||^New"),
+        ]
+        for segment, key, expected in cases:
+            with self.subTest(segment=segment, key=key):
+                msg = hl7.parse(f"MSH|^~\\&|SENDER\r{segment}\r")
+                msg[key] = "New"
+                self.assertEqual(str(msg.segment("PID")), expected)
+                self.assertEqual(msg[key], "New")
+                # and it round-trips through the parser
+                self.assertEqual(hl7.parse(str(msg))[key], "New")
+
     def test_unescape(self):
         msg = hl7.parse(rep_sample_hl7)
 

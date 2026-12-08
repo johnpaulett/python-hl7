@@ -248,9 +248,9 @@ Setting a field with an accessor key (see :doc:`accessors`) needs the
 segment to exist already. Keys can use the notation common in HL7
 specifications, such as ``PID-5.2`` (field 5, component 2), or python-hl7's
 dotted form, ``PID.5.1.2`` (field 5, repetition 1, component 2). All numbers
-start at 1, and values must be strings. Component and sub-component keys work
-on an empty field or one that already has components; to replace a plain
-value, assign the whole field (``msg["PID-5"] = "Smith^Jo"``):
+start at 1, and values must be strings. A field holding a plain value is
+treated as its first component, so setting ``PID-5.2`` on ``Smith`` gives
+``Smith^Jo``:
 
 .. doctest::
 
