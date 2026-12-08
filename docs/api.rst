@@ -51,7 +51,7 @@ Data Types
    :members: __str__, header, trailer, create_header, create_trailer, create_file, create_batch, create_message, create_segment, create_field, create_repetition, create_component
 
 .. autoclass:: hl7.Message
-   :members: segments, segment, __getitem__, __setitem__, __str__, escape, unescape, extract_field, assign_field, create_file, create_batch, create_message, create_segment, create_field, create_repetition, create_component, create_ack
+   :members: segments, segment, __getitem__, __setitem__, __str__, escape, unescape, extract_field, assign_field, create_file, create_batch, create_message, create_segment, create_field, create_repetition, create_component, create_ack, ack_mode
 
 .. autoclass:: hl7.Segment
 
@@ -63,6 +63,8 @@ Data Types
 
 .. autoclass:: hl7.Factory
    :members:
+
+See :doc:`ack` for :py:mod:`hl7.ack`.
 
 
 MLLP Network Client
