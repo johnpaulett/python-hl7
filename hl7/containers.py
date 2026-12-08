@@ -568,7 +568,7 @@ class Message(Container):
         The error text is escaped. It goes back to the sender and usually
         lands in its logs, so it should not echo message content.
 
-        .. versionchanged:: 0.5.2
+        .. versionchanged:: 0.6.0
            Added ``error``.
         """
         source_msh = self.segment("MSH")
@@ -680,7 +680,7 @@ class Message(Container):
         >>> h.ack_mode().original
         True
 
-        .. versionadded:: 0.5.2
+        .. versionadded:: 0.6.0
         """
         return AckMode(
             self.extract_field("MSH", 1, 15, 1, 1).strip().upper(),

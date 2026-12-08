@@ -9,7 +9,7 @@ readme = "README.rst"
 requires-python = ">=3.11"
 license = "BSD-3-Clause"
 license-files = ["LICENSE"]
-version = "0.5.2.dev0"
+version = "0.6.0"
 authors = [
     { name = "John Paulett", email = "john@paulett.org" }
 ]

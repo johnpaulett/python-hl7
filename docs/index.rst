@@ -26,13 +26,13 @@ HL7 message as an n-dimensional list. Specifically, the subclasses of
 :py:class:`hl7.Segment`, :py:class:`hl7.Field`, :py:class:`hl7.Repetition`.
 and :py:class:`hl7.Component`.
 
-python-hl7 includes experimental asyncio-based HL7 MLLP support in :doc:`mllp`,
-which aims to replace `txHL7 <https://txhl7.readthedocs.io/>`_.
+python-hl7 includes asyncio-based HL7 MLLP support in :doc:`mllp`, including
+a receiver, :py:func:`hl7.mllp.serve_hl7`, that acknowledges each message.
 
 
 .. image::
-   https://github.com/johnpaulett/python-hl7/workflows/Python%20package/badge.svg
-   :target: https://github.com/johnpaulett/python-hl7/actions
+   https://github.com/johnpaulett/python-hl7/actions/workflows/test.yaml/badge.svg
+   :target: https://github.com/johnpaulett/python-hl7/actions/workflows/test.yaml
 
 
 
@@ -302,17 +302,13 @@ testing HL7 interfaces or resending logged messages::
 
 See :doc:`mllp_send` for examples and usage instructions.
 
-For receiving HL7 messages using the Minimal Lower Level Protocol (MLLP), take a
-look at the related `twisted-hl7 <http://twisted-hl7.readthedocs.org>`_ package.
-If do not want to use twisted and are looking to re-write some of twisted-hl7's
-functionality, please reach out to us.  It is likely that some of the MLLP
-parsing and formatting can be moved into python-hl7, which twisted-hl7 and other
-libraries can depend upon.
+To receive HL7 messages over MLLP, use :py:func:`hl7.mllp.serve_hl7`, which
+calls a handler for each message and sends back its ACK. See :doc:`mllp`.
 
 .. _unicode-vs-byte-strings:
 
-Python 2 vs Python 3 and Unicode vs Byte strings
--------------------------------------------------
+Unicode vs byte strings
+-----------------------
 
 python-hl7 supports Python 3.11 through 3.15 and primarily deals with the unicode ``str`` type.
 
@@ -320,8 +316,8 @@ Passing bytes to :py:func:`hl7.parse`, requires setting the
 ``encoding`` parameter, if using anything other than UTF-8. :py:func:`hl7.parse`
 will always return a datastructure containing unicode ``str`` objects.
 
-:py:class:`hl7.Message` can be forced back into a single string using
-and ``str(message)``.
+:py:class:`hl7.Message` can be turned back into a single string with
+``str(message)``.
 
 :doc:`mllp_send` assumes the stream is already in the correct encoding.
 
