@@ -339,6 +339,7 @@ Contents
    mllp_send
    mllp
    accessors
+   ack
    contribute
    changelog
    authors
@@ -347,15 +348,20 @@ Contents
 Install
 -------
 
-python-hl7 is available on `PyPi <http://pypi.python.org/pypi/hl7>`_
-via ``pip`` or ``easy_install``::
+python-hl7 is available on `PyPI <https://pypi.org/project/hl7/>`_. Add it to
+a project with `uv <https://docs.astral.sh/uv/>`_::
+
+    uv add hl7
+
+or install it with ``pip``::
 
     pip install -U hl7
 
-For recent versions of Debian and Ubuntu, the *python-hl7* package is
-available::
-
-    sudo apt-get install python-hl7
+Debian, Ubuntu and Fedora also package python-hl7 as ``python3-hl7``
+(``sudo apt install python3-hl7`` or ``sudo dnf install python3-hl7``). These
+packages are updated on the distributions' schedules and may be older than the
+release on PyPI, so check the version against the :doc:`changelog` if you
+need a recent feature or fix.
 
 Links
 -----

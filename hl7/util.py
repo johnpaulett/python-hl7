@@ -131,7 +131,8 @@ def escape(container, field, app_map=None):
         elif ord(c) >= 0x20 and ord(c) <= 0x7E:
             rv.append(c)
         else:
-            rv.append("%sX%2x%s" % (esc, ord(c), esc))  # noqa: UP031
+            # hex escape, always at least two digits (\X0a\, not \X a\)
+            rv.append(f"{esc}X{ord(c):02x}{esc}")
 
     return "".join(rv)
 

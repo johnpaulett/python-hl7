@@ -3,7 +3,7 @@ import socket
 import threading
 import time
 from argparse import Namespace
-from io import BytesIO, StringIO
+from io import BytesIO, StringIO, TextIOWrapper
 from shutil import rmtree
 from tempfile import mkdtemp
 from unittest import TestCase
@@ -346,6 +346,30 @@ class MLLPSendTest(TestCase):
         mllp_send()
 
         self.mock_socket().sendall.assert_called_once_with(SB + b"hello" + EB + CR)
+
+    def test_stdin_real_text_stream(self):
+        # sys.stdin is a text stream; mllp_send must read its bytes so that
+        # read_stream can split on the MLLP bytes and "\r" is kept as is.
+        self.stdin_patch.stop()
+        self.option_values.filename = None
+        piped = TextIOWrapper(BytesIO(SB + b"MSH|1\rPID|2" + EB + CR))
+
+        with patch("hl7.client.sys.stdin", piped):
+            mllp_send()
+
+        self.mock_socket().sendall.assert_called_once_with(
+            SB + b"MSH|1\rPID|2" + EB + CR
+        )
+
+    def test_stdin_replaced_with_binary_stream(self):
+        # A sys.stdin already replaced with a binary stream has no buffer.
+        self.stdin_patch.stop()
+        self.option_values.filename = None
+
+        with patch("hl7.client.sys.stdin", BytesIO(SB + b"MSH|1" + EB + CR)):
+            mllp_send()
+
+        self.mock_socket().sendall.assert_called_once_with(SB + b"MSH|1" + EB + CR)
 
     def test_loose_no_stdin(self):
         self.option_values.loose = True

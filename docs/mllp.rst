@@ -69,6 +69,65 @@ HL7 Sender
 HL7 Receiver
 ------------
 
+.. versionadded:: 0.5.2
+
+:py:func:`hl7.mllp.serve_hl7` runs the usual receiver loop for you. Give it a
+handler that takes an :py:class:`hl7.Message` and returns the ACK to send:
+
+.. code:: python
+
+    import asyncio
+
+    import hl7
+    from hl7.ack import AckCode, AckError, ErrorCode
+    from hl7.mllp import serve_hl7
+
+
+    async def handle(message):
+        if message["MSH.9.1.1"] != "ADT":
+            return message.create_ack(
+                AckCode.AR, error=AckError(ErrorCode.UNSUPPORTED_MESSAGE_TYPE)
+            )
+        await store(message)  # your code
+        return message.create_ack()
+
+
+    async def main():
+        server = await serve_hl7(handle, port=2575, timeout=300)
+        async with server:
+            await server.serve_forever()
+
+
+    asyncio.run(main())
+
+On each connection, ``serve_hl7`` reads one message, awaits the handler, writes
+the ACK it returns, and only then reads the next message. Senders wait for each
+ACK, and handling messages from one connection concurrently could reorder the
+ACKs and the work behind them. Separate connections are handled concurrently.
+
+* If the handler returns ``None``, an ``AA`` ACK is sent.
+* A plain (non-async) handler is run with :py:func:`asyncio.to_thread`, so it
+  can block on a database or ORM without stalling other connections.
+* If the handler raises, the exception is logged on the ``hl7.mllp.server``
+  logger and an ``AE`` ACK is sent with ERR code 207 (Application internal
+  error), so the sender can retry. The exception text is not sent.
+* A message over ``limit``, a block without a *<VT>*, or a message that can't
+  be decoded or parsed gets an ``AR`` ACK with an ERR segment, and the
+  connection carries on with the next message. Resending it would fail the
+  same way, so ``AR`` tells the sender not to, rather than letting one bad
+  message block its queue. If its MSH can't be read, MSA-2 is empty.
+* ``timeout`` closes a connection that sends no complete message for that many
+  seconds. ``limit``, ``encoding`` and ``encoding_errors`` work as for
+  :py:func:`~hl7.mllp.start_hl7_server` (see below).
+
+See :doc:`ack` for building ACKs with ERR segments.
+
+Low-level receiver
+^^^^^^^^^^^^^^^^^^
+
+For full control, :py:func:`hl7.mllp.start_hl7_server` gives your callback the
+reader and writer for each connection:
+
 .. code:: python
 
     import asyncio
@@ -123,3 +182,53 @@ HL7 Receiver
 
 
     aiorun.run(main(), stop_on_unhandled_errors=True)
+
+
+Limits, framing and timeouts
+----------------------------
+
+.. versionchanged:: 0.5.2
+
+**Size limit.** ``limit`` is the largest MLLP block, in bytes, that
+:py:func:`~hl7.mllp.start_hl7_server`, :py:func:`~hl7.mllp.open_hl7_connection`
+and the stream readers accept. It defaults to
+:py:data:`hl7.mllp.DEFAULT_LIMIT` (16 MiB). Messages often go well past
+asyncio's own 64 KiB default, for example an ORU^R01 with a base64 encoded PDF
+or image in an OBX segment of type ED. The limit is still bounded so a
+misbehaving peer cannot use up all the memory; raise it if you expect bigger
+messages.
+
+A block over the limit raises :py:class:`hl7.mllp.MessageTooLargeError` (a
+subclass of both :py:class:`hl7.mllp.InvalidBlockError` and ``ValueError``).
+The rest of the oversized block is read and discarded, so the connection stays
+in sync and the next ``readmessage()`` returns the next message. A receiver can
+log the error and reply with an ``AE`` acknowledgment.
+
+**Framing tolerance.** Some senders write a stray byte between messages, most
+often ``\n`` or ``\r`` after the *<FS><CR>* that ends a block. Bytes before the
+*<VT>* start block character are discarded, and logged on the
+``hl7.mllp.streams`` logger (``DEBUG`` for whitespace, ``WARNING`` for anything
+else). A block with no *<VT>* at all still raises
+:py:class:`hl7.mllp.InvalidBlockError`.
+
+**Timeouts.** Pass ``timeout`` (in seconds) to
+:py:func:`~hl7.mllp.start_hl7_server` or
+:py:func:`~hl7.mllp.open_hl7_connection` to bound how long ``readmessage()`` and
+``readblock()`` wait for a complete block. When it passes, ``TimeoutError`` is
+raised. Without a timeout, a peer that connects and goes silent, or sends half
+a block and stops, holds its connection open forever. The default is ``None``
+(wait forever), so existing receivers that keep idle connections open are not
+affected.
+
+If a ``start_hl7_server`` callback coroutine raises, including with this
+``TimeoutError``, the connection is closed and the exception is passed to the
+event loop's exception handler.
+
+.. code:: python
+
+    server = await start_hl7_server(
+        process_hl7_messages,
+        port=2575,
+        limit=32 * 1024 * 1024,  # 32 MiB
+        timeout=300,  # close connections idle for 5 minutes
+    )
