@@ -4,7 +4,7 @@ from unittest import TestCase
 import hl7
 from hl7 import Field, Segment
 
-from .samples import sample_hl7
+from .samples import sample_file, sample_hl7
 
 
 class ContainerTest(TestCase):
@@ -87,6 +87,12 @@ class MessageTest(TestCase):
         f = msg["MSH.2"]
         self.assertEqual(len(f), 4)
         self.assertEqual(f, "^~\\&")
+
+    def test_BHS_FHS_2_field(self):
+        file = hl7.parse_file(sample_file)
+        self.assertEqual(file.header.extract_field(field_num=2), "^~\\&")
+        self.assertEqual(file[0].header.extract_field(field_num=2), "^~\\&")
+        self.assertEqual(file[0].header.extract_field(field_num=1), "|")
 
     def test_get_slice(self):
         msg = hl7.parse(sample_hl7)
