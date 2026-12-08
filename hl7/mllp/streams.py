@@ -57,7 +57,7 @@ async def open_hl7_connection(
     :py:meth:`~hl7.mllp.MLLPStreamReader.readblock`, default ``None`` waits
     forever).
 
-    .. versionchanged:: 0.5.2
+    .. versionchanged:: 0.6.0
        `limit` defaults to 16 MiB instead of asyncio's 64 KiB. Added `timeout`.
     """
     if loop is None:
@@ -127,7 +127,7 @@ async def start_hl7_server(
     The return value is the same as `loop.create_server()`, i.e. a
     `Server` object which can be used to stop the service.
 
-    .. versionchanged:: 0.5.2
+    .. versionchanged:: 0.6.0
        `limit` defaults to 16 MiB instead of asyncio's 64 KiB. Added `timeout`.
        The connection is closed when the callback coroutine raises.
     """
@@ -168,7 +168,7 @@ class MLLPStreamReader(StreamReader):
     :py:data:`hl7.mllp.DEFAULT_LIMIT`). `timeout`, if set, is the number of
     seconds :py:meth:`readblock` waits for a complete block.
 
-    .. versionchanged:: 0.5.2
+    .. versionchanged:: 0.6.0
        `limit` defaults to 16 MiB instead of asyncio's 64 KiB. Added `timeout`.
     """
 

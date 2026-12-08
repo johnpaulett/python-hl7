@@ -86,7 +86,7 @@ component and sub-component numbers. A segment repeat goes in brackets after
 the segment ID (``OBX[2]-5``). When a component is given without a repetition,
 the first repetition is used.
 
-.. versionadded:: 0.5.2
+.. versionadded:: 0.6.0
 
 .. doctest::
 

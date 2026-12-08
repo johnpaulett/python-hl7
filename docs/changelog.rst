@@ -1,41 +1,46 @@
 Changelog
 =========
 
-0.5.2 - Unreleased
-------------------
+.. _changelog-0-6-0:
 
-* The ``hl7.containers`` and ``hl7.util`` loggers are now named after their
-  modules, not their file paths, so they follow ``logging.getLogger("hl7")``
-  configuration.
-* Switched ``ruff`` linting to its default rule set.
-* ``hl7.mllp``: the default stream ``limit`` is now 16 MiB
-  (:py:data:`hl7.mllp.DEFAULT_LIMIT`) instead of asyncio's 64 KiB, so messages
-  with embedded documents are accepted. A block over the limit raises the new
-  :py:class:`hl7.mllp.MessageTooLargeError` (still a ``ValueError``) and is
-  discarded, so the next message on the connection can be read.
+0.6.0 - December 2026
+---------------------
+
+* Added :py:func:`hl7.mllp.serve_hl7`, an MLLP receiver that calls a handler
+  for each message and sends back its ACK, in order on each connection.
+  Handler errors are answered with ``AE``; oversized, malformed or unparseable
+  messages with ``AR``.
+  `python-hl7#122 <https://github.com/johnpaulett/python-hl7/issues/122>`_
+* :py:meth:`hl7.Message.create_ack` takes an ``error`` and adds an ERR segment
+  laid out for the message's HL7 version. Added the :py:mod:`hl7.ack` module of
+  HL7 table constants, and :py:meth:`hl7.Message.ack_mode` for MSH-15/16. See
+  :doc:`ack`.
+  `python-hl7#121 <https://github.com/johnpaulett/python-hl7/issues/121>`_
+* Accessor keys accept the ``PID-3[2].1`` and ``OBX[2]-5`` notation used in HL7
+  specifications.
+  `python-hl7#123 <https://github.com/johnpaulett/python-hl7/issues/123>`_
+* ``hl7.mllp``: the default stream ``limit`` is 16 MiB instead of 64 KiB. An
+  oversized block raises :py:class:`hl7.mllp.MessageTooLargeError` (a
+  ``ValueError``) and is discarded, so the connection stays usable.
   `python-hl7#118 <https://github.com/johnpaulett/python-hl7/issues/118>`_
-* ``hl7.mllp``: ``readblock()`` discards bytes before the *<VT>* start block
-  character, such as a ``\n`` a sender writes between messages, instead of
-  raising :py:class:`hl7.mllp.InvalidBlockError` and losing the message.
+* ``hl7.mllp``: ``readblock()`` skips bytes before the *<VT>* start character
+  instead of raising :py:class:`hl7.mllp.InvalidBlockError`.
   `python-hl7#119 <https://github.com/johnpaulett/python-hl7/issues/119>`_
 * ``hl7.mllp``: added an optional ``timeout`` to ``start_hl7_server``,
-  ``open_hl7_connection`` and the stream readers. ``readblock()`` and
-  ``readmessage()`` raise ``TimeoutError`` if no complete block arrives in time.
-  ``start_hl7_server`` now closes the connection when its callback coroutine
-  raises, as ``asyncio.start_server`` does.
+  ``open_hl7_connection`` and the stream readers. ``start_hl7_server`` now
+  closes the connection when its callback raises.
   `python-hl7#120 <https://github.com/johnpaulett/python-hl7/issues/120>`_
-* Fixed :py:func:`hl7.util.escape` (and ``Container.escape``) hex escapes for
-  characters below ``0x10``, such as ``\n`` and ``\t``. They were padded with a
-  space (``\X a\``) instead of a zero (``\X0a\``).
-* :py:meth:`hl7.Message.create_ack` takes an optional ``error``
-  (:py:class:`hl7.ack.AckError` or a list) and adds an ERR segment, laid out for
-  the message's version: ERR-2/3/4/8 for v2.5+, ERR-1 plus MSA-3 for v2.3/2.4.
-  Added :py:meth:`hl7.Message.ack_mode`, which reads MSH-15/MSH-16, and the
-  :py:mod:`hl7.ack` module with constants for HL7 tables 0008
-  (:py:class:`~hl7.ack.AckCode`), 0357 (:py:class:`~hl7.ack.ErrorCode`), 0516
-  (:py:class:`~hl7.ack.Severity`) and 0155 (:py:class:`~hl7.ack.AckType`).
-  See :doc:`ack`.
-  `python-hl7#121 <https://github.com/johnpaulett/python-hl7/issues/121>`_
+* Fixed assigning a component or sub-component below a plain value
+  (``msg["PID-5.2"] = "Jo"`` on ``Smith``), which raised ``TypeError``. The
+  plain value is kept as the first component.
+* Fixed :py:func:`hl7.util.escape` hex escapes below ``0x10``, which were
+  space-padded (``\X a\``) instead of zero-padded (``\X0a\``).
+* :py:meth:`hl7.Segment.extract_field` returns BHS-2 and FHS-2 unescaped, as it
+  does MSH-2.
+* Fixed ``mllp_send`` failing with ``TypeError`` when reading from stdin.
+* The ``hl7.containers`` and ``hl7.util`` loggers are named after their modules.
+* Added a "Building a message" section to the docs.
+  `python-hl7#61 <https://github.com/johnpaulett/python-hl7/issues/61>`_, `python-hl7#63 <https://github.com/johnpaulett/python-hl7/issues/63>`_
 
 .. _changelog-0-5-1:
 

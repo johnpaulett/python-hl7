@@ -7,5 +7,5 @@ class MessageTooLargeError(InvalidBlockError, ValueError):
 
     It is also a ``ValueError``, which earlier versions raised in this case.
 
-    .. versionadded:: 0.5.2
+    .. versionadded:: 0.6.0
     """

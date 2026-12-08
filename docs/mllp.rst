@@ -5,10 +5,8 @@ MLLP using asyncio
 
 .. note::
 
-   `hl7.mllp` package is currently experimental and subject to change.
-   It aims to replace txHL7.
-
-   To use the examples below you need to install the require packages first e.g. `pip install aiorun hl7`
+   To use the examples below, install the required packages first, e.g.
+   ``pip install aiorun hl7``.
 
 python-hl7 includes classes for building HL7 clients and
 servers using asyncio. The underlying protocol for these
@@ -69,7 +67,7 @@ HL7 Sender
 HL7 Receiver
 ------------
 
-.. versionadded:: 0.5.2
+.. versionadded:: 0.6.0
 
 :py:func:`hl7.mllp.serve_hl7` runs the usual receiver loop for you. Give it a
 handler that takes an :py:class:`hl7.Message` and returns the ACK to send:
@@ -187,7 +185,7 @@ reader and writer for each connection:
 Limits, framing and timeouts
 ----------------------------
 
-.. versionchanged:: 0.5.2
+.. versionchanged:: 0.6.0
 
 **Size limit.** ``limit`` is the largest MLLP block, in bytes, that
 :py:func:`~hl7.mllp.start_hl7_server`, :py:func:`~hl7.mllp.open_hl7_connection`

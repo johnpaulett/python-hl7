@@ -1,7 +1,7 @@
 Acknowledgments
 ===============
 
-.. versionadded:: 0.5.2
+.. versionadded:: 0.6.0
 
    ERR segments, :py:mod:`hl7.ack` constants and :py:meth:`hl7.Message.ack_mode`.
 

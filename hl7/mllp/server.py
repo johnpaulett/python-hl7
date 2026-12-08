@@ -57,7 +57,7 @@ async def serve_hl7(
 
     Returns the `asyncio.Server`, as :py:func:`hl7.mllp.start_hl7_server` does.
 
-    .. versionadded:: 0.5.2
+    .. versionadded:: 0.6.0
     """
     call_handler = _wrap_handler(handler)
 
