@@ -51,7 +51,7 @@ Data Types
    :members: __str__, header, trailer, create_header, create_trailer, create_file, create_batch, create_message, create_segment, create_field, create_repetition, create_component
 
 .. autoclass:: hl7.Message
-   :members: segments, segment, __getitem__, __setitem__, __str__, escape, unescape, extract_field, assign_field, create_file, create_batch, create_message, create_segment, create_field, create_repetition, create_component, create_ack
+   :members: segments, segment, __getitem__, __setitem__, __str__, escape, unescape, extract_field, assign_field, create_file, create_batch, create_message, create_segment, create_field, create_repetition, create_component, create_ack, ack_mode
 
 .. autoclass:: hl7.Segment
 
@@ -63,6 +63,8 @@ Data Types
 
 .. autoclass:: hl7.Factory
    :members:
+
+See :doc:`ack` for :py:mod:`hl7.ack`.
 
 
 MLLP Network Client
@@ -76,7 +78,11 @@ MLLP Asyncio
 
 .. autofunction:: hl7.mllp.open_hl7_connection
 
+.. autofunction:: hl7.mllp.serve_hl7
+
 .. autofunction:: hl7.mllp.start_hl7_server
+
+.. autodata:: hl7.mllp.DEFAULT_LIMIT
 
 .. autoclass:: hl7.mllp.HL7StreamReader
    :members: readmessage
@@ -84,4 +90,12 @@ MLLP Asyncio
 .. autoclass:: hl7.mllp.HL7StreamWriter
    :members: writemessage
 
+.. autoclass:: hl7.mllp.MLLPStreamReader
+   :members: readblock
+
+.. autoclass:: hl7.mllp.MLLPStreamWriter
+   :members: writeblock
+
 .. autoclass:: hl7.mllp.InvalidBlockError
+
+.. autoclass:: hl7.mllp.MessageTooLargeError

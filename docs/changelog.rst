@@ -8,9 +8,34 @@ Changelog
   modules, not their file paths, so they follow ``logging.getLogger("hl7")``
   configuration.
 * Switched ``ruff`` linting to its default rule set.
-* ``mllp_send`` reading from stdin no longer fails with ``TypeError``: it now
-  reads bytes from ``sys.stdin.buffer``, which also keeps the ``\r`` segment
-  separators intact where text-mode stdin would translate newlines.
+* ``hl7.mllp``: the default stream ``limit`` is now 16 MiB
+  (:py:data:`hl7.mllp.DEFAULT_LIMIT`) instead of asyncio's 64 KiB, so messages
+  with embedded documents are accepted. A block over the limit raises the new
+  :py:class:`hl7.mllp.MessageTooLargeError` (still a ``ValueError``) and is
+  discarded, so the next message on the connection can be read.
+  `python-hl7#118 <https://github.com/johnpaulett/python-hl7/issues/118>`_
+* ``hl7.mllp``: ``readblock()`` discards bytes before the *<VT>* start block
+  character, such as a ``\n`` a sender writes between messages, instead of
+  raising :py:class:`hl7.mllp.InvalidBlockError` and losing the message.
+  `python-hl7#119 <https://github.com/johnpaulett/python-hl7/issues/119>`_
+* ``hl7.mllp``: added an optional ``timeout`` to ``start_hl7_server``,
+  ``open_hl7_connection`` and the stream readers. ``readblock()`` and
+  ``readmessage()`` raise ``TimeoutError`` if no complete block arrives in time.
+  ``start_hl7_server`` now closes the connection when its callback coroutine
+  raises, as ``asyncio.start_server`` does.
+  `python-hl7#120 <https://github.com/johnpaulett/python-hl7/issues/120>`_
+* Fixed :py:func:`hl7.util.escape` (and ``Container.escape``) hex escapes for
+  characters below ``0x10``, such as ``\n`` and ``\t``. They were padded with a
+  space (``\X a\``) instead of a zero (``\X0a\``).
+* :py:meth:`hl7.Message.create_ack` takes an optional ``error``
+  (:py:class:`hl7.ack.AckError` or a list) and adds an ERR segment, laid out for
+  the message's version: ERR-2/3/4/8 for v2.5+, ERR-1 plus MSA-3 for v2.3/2.4.
+  Added :py:meth:`hl7.Message.ack_mode`, which reads MSH-15/MSH-16, and the
+  :py:mod:`hl7.ack` module with constants for HL7 tables 0008
+  (:py:class:`~hl7.ack.AckCode`), 0357 (:py:class:`~hl7.ack.ErrorCode`), 0516
+  (:py:class:`~hl7.ack.Severity`) and 0155 (:py:class:`~hl7.ack.AckType`).
+  See :doc:`ack`.
+  `python-hl7#121 <https://github.com/johnpaulett/python-hl7/issues/121>`_
 
 .. _changelog-0-5-1:
 

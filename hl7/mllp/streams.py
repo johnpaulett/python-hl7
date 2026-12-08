@@ -1,5 +1,8 @@
+import asyncio
+import logging
 import warnings
 from asyncio import (
+    IncompleteReadError,
     LimitOverrunError,
     StreamReader,
     StreamReaderProtocol,
@@ -7,14 +10,20 @@ from asyncio import (
     get_event_loop,
     iscoroutine,
 )
-from asyncio.streams import _DEFAULT_LIMIT
 
-from hl7.mllp.exceptions import InvalidBlockError
+from hl7.mllp.exceptions import InvalidBlockError, MessageTooLargeError
 from hl7.parser import parse as hl7_parse
+
+logger = logging.getLogger(__name__)
 
 START_BLOCK = b"\x0b"
 END_BLOCK = b"\x1c"
 CARRIAGE_RETURN = b"\x0d"
+
+#: Default maximum size, in bytes, of one MLLP block (16 MiB). Big enough for
+#: messages that carry embedded documents (e.g. a base64 PDF in an OBX of type
+#: ED), but still bounded so a misbehaving peer cannot use up all the memory.
+DEFAULT_LIMIT = 16 * 1024 * 1024
 
 
 async def open_hl7_connection(
@@ -22,9 +31,10 @@ async def open_hl7_connection(
     port=None,
     *,
     loop=None,
-    limit=_DEFAULT_LIMIT,
+    limit=DEFAULT_LIMIT,
     encoding=None,
     encoding_errors=None,
+    timeout=None,
     **kwds,
 ):
     """A wrapper for `loop.create_connection()` returning a (reader, writer) pair.
@@ -37,10 +47,18 @@ async def open_hl7_connection(
     with various optional keyword arguments following.
 
     Additional optional keyword arguments are `loop` (to set the event loop
-    instance to use), `limit` (to set the buffer limit passed to the
-    :py:class:`hl7.mllp.HL7StreamReader`), `encoding` (to set the encoding on the :py:class:`hl7.mllp.HL7StreamReader`
-    and :py:class:`hl7.mllp.HL7StreamWriter`) and `encoding_errors` (to set the encoding_errors on the :py:class:`hl7.mllp.HL7StreamReader`
-    and :py:class:`hl7.mllp.HL7StreamWriter`).
+    instance to use), `limit` (the maximum size in bytes of one MLLP block,
+    passed to the :py:class:`hl7.mllp.HL7StreamReader`, default
+    :py:data:`hl7.mllp.DEFAULT_LIMIT`), `encoding` (to set the encoding on the
+    :py:class:`hl7.mllp.HL7StreamReader` and :py:class:`hl7.mllp.HL7StreamWriter`),
+    `encoding_errors` (to set the encoding_errors on the
+    :py:class:`hl7.mllp.HL7StreamReader` and :py:class:`hl7.mllp.HL7StreamWriter`)
+    and `timeout` (seconds to wait for each complete block in
+    :py:meth:`~hl7.mllp.MLLPStreamReader.readblock`, default ``None`` waits
+    forever).
+
+    .. versionchanged:: 0.5.2
+       `limit` defaults to 16 MiB instead of asyncio's 64 KiB. Added `timeout`.
     """
     if loop is None:
         loop = get_event_loop()
@@ -52,7 +70,11 @@ async def open_hl7_connection(
             stacklevel=2,
         )
     reader = HL7StreamReader(
-        limit=limit, loop=loop, encoding=encoding, encoding_errors=encoding_errors
+        limit=limit,
+        loop=loop,
+        encoding=encoding,
+        encoding_errors=encoding_errors,
+        timeout=timeout,
     )
     protocol = HL7StreamProtocol(
         reader, loop=loop, encoding=encoding, encoding_errors=encoding_errors
@@ -70,9 +92,10 @@ async def start_hl7_server(
     port=None,
     *,
     loop=None,
-    limit=_DEFAULT_LIMIT,
+    limit=DEFAULT_LIMIT,
     encoding=None,
     encoding_errors=None,
+    timeout=None,
     **kwds,
 ):
     """Start a socket server, call back for each client connected.
@@ -90,13 +113,23 @@ async def start_hl7_server(
     positional `host` and `port`, with various optional keyword arguments
     following.
 
-    The return value is the same as `loop.create_server()`.
     Additional optional keyword arguments are `loop` (to set the event loop
-    instance to use) and `limit` (to set the buffer limit passed to the
-    StreamReader).
+    instance to use), `limit` (the maximum size in bytes of one MLLP block,
+    default :py:data:`hl7.mllp.DEFAULT_LIMIT`), `encoding` and
+    `encoding_errors` (used to decode and encode messages), and `timeout`
+    (seconds to wait for each complete block, see
+    :py:meth:`~hl7.mllp.MLLPStreamReader.readblock`; default ``None`` waits
+    forever).
+
+    If the callback is a coroutine and raises (for example ``TimeoutError``
+    from `timeout`), the connection is closed.
 
     The return value is the same as `loop.create_server()`, i.e. a
     `Server` object which can be used to stop the service.
+
+    .. versionchanged:: 0.5.2
+       `limit` defaults to 16 MiB instead of asyncio's 64 KiB. Added `timeout`.
+       The connection is closed when the callback coroutine raises.
     """
     if loop is None:
         loop = get_event_loop()
@@ -110,7 +143,11 @@ async def start_hl7_server(
 
     def factory():
         reader = HL7StreamReader(
-            limit=limit, loop=loop, encoding=encoding, encoding_errors=encoding_errors
+            limit=limit,
+            loop=loop,
+            encoding=encoding,
+            encoding_errors=encoding_errors,
+            timeout=timeout,
         )
         protocol = HL7StreamProtocol(
             reader,
@@ -125,38 +162,62 @@ async def start_hl7_server(
 
 
 class MLLPStreamReader(StreamReader):
-    def __init__(self, limit=_DEFAULT_LIMIT, loop=None):
+    """A :py:class:`asyncio.StreamReader` that reads MLLP blocks.
+
+    `limit` is the maximum size in bytes of one block (default
+    :py:data:`hl7.mllp.DEFAULT_LIMIT`). `timeout`, if set, is the number of
+    seconds :py:meth:`readblock` waits for a complete block.
+
+    .. versionchanged:: 0.5.2
+       `limit` defaults to 16 MiB instead of asyncio's 64 KiB. Added `timeout`.
+    """
+
+    def __init__(self, limit=DEFAULT_LIMIT, loop=None, timeout=None):
         super().__init__(limit, loop)
+        self.timeout = timeout
 
     async def readblock(self):
         """Read a chunk of data from the stream until the block termination
-        separator (b'\x1c\x0d') are found.
+        separator (b'\\x1c\\x0d') are found.
 
         On success, the data and separator will be removed from the
         internal buffer (consumed). Returned data will not include the
-        separator at the end or the MLLP start block character (b'\x0b') at the
+        separator at the end or the MLLP start block character (b'\\x0b') at the
         beginning.
+
+        Bytes before the start block character, such as a stray ``\\n`` or
+        ``\\r`` a sender writes between messages, are discarded and logged on
+        the ``hl7.mllp.streams`` logger: at ``DEBUG`` if they are all
+        whitespace, otherwise at ``WARNING``. If the block has no start
+        block character at all, :py:class:`hl7.mllp.InvalidBlockError` is
+        raised.
 
         Configured stream limit is used to check result. Limit sets the
         maximal length of data that can be returned, not counting the
-        separator.
+        separator. If the limit is reached,
+        :py:class:`hl7.mllp.MessageTooLargeError` is raised, after the rest of
+        the oversized block (up to and including the next separator) has been
+        read and discarded, so the next call reads the next block. The error is
+        also a ``ValueError``, which earlier versions raised.
 
         If an EOF occurs and the complete separator is still not found,
         an IncompleteReadError exception will be raised, and the internal
         buffer will be reset.  The IncompleteReadError.partial attribute
         may contain the separator partially.
 
-        If limit is reached, ValueError will be raised. In that case, if
-        block termination separator was found, complete line including separator
-        will be removed from internal buffer. Else, internal buffer will be cleared. Limit is
-        compared against part of the line without separator.
-
-        If the block is invalid (missing required start block character) and InvalidBlockError
-        will be raised.
+        If `timeout` is set and no complete block arrives within that many
+        seconds, ``TimeoutError`` is raised. Data received so far stays in the
+        buffer.
 
         If stream was paused, this function will automatically resume it if
         needed.
         """
+        if self.timeout is None:
+            return await self._readblock()
+        async with asyncio.timeout(self.timeout):
+            return await self._readblock()
+
+    async def _readblock(self):
         sep = END_BLOCK + CARRIAGE_RETURN
         seplen = len(sep)
         try:
@@ -164,15 +225,49 @@ class MLLPStreamReader(StreamReader):
         except LimitOverrunError as loe:
             if self._buffer.startswith(sep, loe.consumed):
                 del self._buffer[: loe.consumed + seplen]
+                self._maybe_resume_transport()
             else:
-                self._buffer.clear()
-            self._maybe_resume_transport()
-            raise ValueError(loe.args[0])
-        if not block or block[0:1] != START_BLOCK:
+                await self._discard_until(sep, loe.consumed)
+            raise MessageTooLargeError(
+                f"MLLP block is larger than the limit of {self._limit} bytes"
+            ) from None
+        start = block.find(START_BLOCK)
+        if start == -1:
             raise InvalidBlockError(
                 "Block does not begin with Start Block character <VT>"
             )
-        return block[1:-2]
+        if start > 0:
+            # Whitespace between blocks is a common, harmless quirk; anything
+            # else may mean a lost or corrupted message.
+            level = logging.DEBUG if block[:start].isspace() else logging.WARNING
+            logger.log(
+                level,
+                "Discarded %d bytes before the MLLP Start Block character <VT>",
+                start,
+            )
+        return block[start + 1 : -seplen]
+
+    async def _discard_until(self, sep, consumed):
+        """Discard data up to and including the next `sep`, without holding
+        more than `limit` bytes in the buffer. `consumed` bytes at the start of
+        the buffer are known not to contain `sep`.
+        """
+        seplen = len(sep)
+        while True:
+            del self._buffer[:consumed]
+            self._maybe_resume_transport()
+            try:
+                await self.readuntil(sep)
+                return
+            except LimitOverrunError as loe:
+                if self._buffer.startswith(sep, loe.consumed):
+                    del self._buffer[: loe.consumed + seplen]
+                    self._maybe_resume_transport()
+                    return
+                consumed = loe.consumed
+            except IncompleteReadError:
+                # EOF before the end of the oversized block, nothing left
+                return
 
 
 class MLLPStreamWriter(StreamWriter):
@@ -181,8 +276,8 @@ class MLLPStreamWriter(StreamWriter):
 
     def writeblock(self, data):
         """Write a block of data to the stream,
-        encapsulating the block with b'\x0b' at the beginning
-        and b'\x1c\x0d' at the end.
+        encapsulating the block with b'\\x0b' at the beginning
+        and b'\\x1c\\x0d' at the end.
         """
         self.write(START_BLOCK + data + END_BLOCK + CARRIAGE_RETURN)
 
@@ -231,15 +326,39 @@ class HL7StreamProtocol(StreamReaderProtocol):
             )
             res = self._client_connected_cb(reader, self._stream_writer)
             if iscoroutine(res):
-                self._loop.create_task(res)
+                # Keep a reference to the task, and close the connection if
+                # the callback raises (e.g. TimeoutError), as
+                # asyncio.StreamReaderProtocol does.
+                def callback(task):
+                    if task.cancelled():
+                        transport.close()
+                        return
+                    exc = task.exception()
+                    if exc is not None:
+                        self._loop.call_exception_handler(
+                            {
+                                "message": "Unhandled exception in client_connected_cb",
+                                "exception": exc,
+                                "transport": transport,
+                            }
+                        )
+                        transport.close()
+
+                self._task = self._loop.create_task(res)
+                self._task.add_done_callback(callback)
             self._strong_reader = None
 
 
 class HL7StreamReader(MLLPStreamReader):
     def __init__(
-        self, limit=_DEFAULT_LIMIT, loop=None, encoding=None, encoding_errors=None
+        self,
+        limit=DEFAULT_LIMIT,
+        loop=None,
+        encoding=None,
+        encoding_errors=None,
+        timeout=None,
     ):
-        super().__init__(limit=limit, loop=loop)
+        super().__init__(limit=limit, loop=loop, timeout=timeout)
         self.encoding = encoding
         self.encoding_errors = encoding_errors
 
@@ -268,13 +387,17 @@ class HL7StreamReader(MLLPStreamReader):
 
         This will return an :py:class:`hl7.Message`.
 
-        If `limit` is reached, `ValueError` will be raised. In that case, if
-        block termination separator was found, complete line including separator
-        will be removed from internal buffer. Else, internal buffer will be cleared. Limit is
-        compared against part of the line without separator.
+        If `limit` is reached, :py:class:`hl7.mllp.MessageTooLargeError` (a
+        ``ValueError``) is raised, and the oversized block is discarded. Limit
+        is compared against the block without the separator.
 
         If an invalid MLLP block is encountered, :py:class:`hl7.mllp.InvalidBlockError` will be
         raised.
+
+        If `timeout` is set and no complete block arrives in time,
+        ``TimeoutError`` is raised.
+
+        See :py:meth:`hl7.mllp.MLLPStreamReader.readblock`.
         """
         block = await self.readblock()
         return hl7_parse(block.decode(self.encoding, self.encoding_errors))
