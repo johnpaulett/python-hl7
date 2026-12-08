@@ -13,9 +13,9 @@ The version 2.x series, which is often in a pipe delimited format,
 is currently the most widely accepted version of HL7 (there
 is an alternative XML-based format).
 
-python-hl7 currently only parses HL7 version 2.x messages into
-an easy to access data structure. The library could eventually
-also contain the ability to create HL7 v2.x messages.
+python-hl7 parses HL7 version 2.x messages into an easy to access
+data structure, and can also build and change messages (see
+`Building a message`_).
 
 python-hl7 parses HL7 into a series of wrapped :py:class:`hl7.Container` objects.
 There are specific subclasses of :py:class:`hl7.Container` depending on
@@ -209,6 +209,85 @@ The parser only generates the levels which are present in the message.
 
     >>> type(h[3][1][0])
     <class 'str'>
+
+Building a message
+------------------
+
+python-hl7 can also build and change messages. Parsing an existing message
+with :py:func:`hl7.parse` is the easiest way to get a :py:class:`hl7.Message`
+to start from (``\r`` separates segments):
+
+.. doctest::
+
+    >>> msg = hl7.parse('MSH|^~\\&|SENDER|FACILITY|||200202150930||ADT^A01|CNTRL-1|P|2.4\rPID|1\r')
+    >>> type(msg)
+    <class 'hl7.containers.Message'>
+
+To build a message from scratch, create the containers yourself, innermost
+first. The first argument of :py:class:`hl7.Message`,
+:py:class:`hl7.Segment` and :py:class:`hl7.Field` is the separator that joins
+the items inside it (``\r`` between segments, ``|`` between fields, ``~``
+between repetitions), and the second is the list of items. It is *not* the
+message type. The ``MSH`` segment holds the field separator (MSH-1) and the
+encoding characters (MSH-2) as its first two values after the segment name:
+
+.. doctest::
+
+    >>> msh = hl7.Segment("|", [
+    ...     hl7.Field("~", ["MSH"]),
+    ...     hl7.Field("~", ["|"]),
+    ...     hl7.Field("~", ["^~\\&"]),
+    ...     hl7.Field("~", ["SENDER"]),
+    ... ])
+    >>> pid = hl7.Segment("|", [hl7.Field("~", ["PID"]), hl7.Field("~", ["1"])])
+    >>> new = hl7.Message("\r", [msh, pid])
+    >>> str(new)
+    'MSH|^~\\&|SENDER\rPID|1\r'
+
+Setting a field with an accessor key (see :doc:`accessors`) needs the
+segment to exist already. Keys can use the notation common in HL7
+specifications, such as ``PID-5.2`` (field 5, component 2), or python-hl7's
+dotted form, ``PID.5.1.2`` (field 5, repetition 1, component 2). All numbers
+start at 1, and values must be strings. Component and sub-component keys work
+on an empty field or one that already has components; to replace a plain
+value, assign the whole field (``msg["PID-5"] = "Smith^Jo"``):
+
+.. doctest::
+
+    >>> msg["PID-5.1"] = "Smith"
+    >>> msg["PID-5.2"] = "Jo"
+    >>> msg["PID-5.1"]
+    'Smith'
+    >>> str(msg)
+    'MSH|^~\\&|SENDER|FACILITY|||200202150930||ADT^A01|CNTRL-1|P|2.4\rPID|1||||Smith^Jo\r'
+
+:py:meth:`hl7.Message.assign_field` does the same without parsing a key, and
+raises ``KeyError`` if the segment does not exist:
+
+.. doctest::
+
+    >>> msg.assign_field("F", "PID", 1, 8)
+    >>> msg["PID-8"]
+    'F'
+
+Assigning does not escape the value. If a value can contain a separator
+character, such as ``|``, ``^``, ``&`` or ``~``, pass it through
+:py:meth:`hl7.Message.escape` first. Reading a field back unescapes it:
+
+.. doctest::
+
+    >>> value = msg.escape("Smith & Sons | Ltd")
+    >>> value
+    'Smith \\T\\ Sons \\F\\ Ltd'
+    >>> msg["PID-6"] = value
+    >>> msg["PID-6"]
+    'Smith & Sons | Ltd'
+
+``str(msg)`` gives the HL7 text, with ``\r`` after each segment, ready to
+send. :py:meth:`hl7.client.MLLPClient.send_message` takes the message and
+adds the MLLP framing; :ref:`mllp_send <mllp-send>` does the same from the
+command line. The Assignments and Escaping Content sections of
+:doc:`accessors` have more detail.
 
 MLLP network client - ``mllp_send``
 -----------------------------------
