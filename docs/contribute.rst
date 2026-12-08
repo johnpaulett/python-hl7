@@ -55,17 +55,32 @@ Commits should be free of warnings::
 
     $ make lint
 
+Pull requests
+-------------
+
+Pull requests are squash merged, and the description becomes the commit
+message. Write the title as a `conventional commit
+<https://www.conventionalcommits.org/>`_ (``fix(util): ...``,
+``feat(mllp): ...``, ``docs: ...``), and say in the description what changes
+for users of the library. End it with ``Closes #N`` when there is an issue.
+
+Don't edit ``docs/changelog.rst`` in a pull request. Every pull request would
+add a line in the same place and conflict with the others, so the changelog is
+written when preparing a release.
+
 Releases
 --------
 
 Releases are published to PyPI by the ``release`` GitHub Actions workflow,
 using PyPI trusted publishing.
 
-1. In a pull request, set the version and replace ``Unreleased`` in
-   ``docs/changelog.rst`` with the release date.  The version lives only in
+1. In a pull request, set the version, and in ``docs/changelog.rst`` write
+   the entries for the changes since the last release and replace
+   ``Unreleased`` with the release date.  The version lives only in
    ``pyproject.toml``; ``hl7.__version__`` is read from the installed package::
 
        $ make bump VERSION=0.5.1    # runs: uv version 0.5.1
+       $ git log --format='%s%n%n%b' 0.5.0..main   # the changes to describe
 
 2. After it is merged, create the release, which tags ``main``::
 
