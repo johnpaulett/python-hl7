@@ -87,9 +87,6 @@ message, so:
 ## Commits and pull requests
 
 - Work on a branch, not `main`.
-- Don't add AI attribution: no `Co-Authored-By` trailers for an AI assistant
-  and no "Generated with ..." lines in commit messages or pull request
-  descriptions.
 
 ## Releases
 
