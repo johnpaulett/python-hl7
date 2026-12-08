@@ -838,12 +838,20 @@ class Segment(Container):
         while len(field) < repeat_num:
             field.append(self.create_repetition([]))
         repetition = field(repeat_num)
+        if isinstance(repetition, str):
+            # A plain value is the first component; keep it while adding others
+            repetition = self.create_repetition([repetition])
+            field(repeat_num, repetition)
         if component_num is None:
             repetition[:] = [value]
             return
         while len(repetition) < component_num:
             repetition.append(self.create_component([]))
         component = repetition(component_num)
+        if isinstance(component, str):
+            # A plain value is the first sub-component
+            component = self.create_component([component])
+            repetition(component_num, component)
         if subcomponent_num is None:
             component[:] = [value]
             return
