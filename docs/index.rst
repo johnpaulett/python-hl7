@@ -228,9 +228,8 @@ first. The first argument of :py:class:`hl7.Message`,
 :py:class:`hl7.Segment` and :py:class:`hl7.Field` is the separator that joins
 the items inside it (``\r`` between segments, ``|`` between fields, ``~``
 between repetitions), and the second is the list of items. It is *not* the
-message type, so ``hl7.Message("ADT", "A01")`` raises ``AssertionError``. The ``MSH`` segment
-holds the field separator (``MSH.1``) and the encoding characters (``MSH.2``)
-as its first two values after the segment name:
+message type. The ``MSH`` segment holds the field separator (MSH-1) and the
+encoding characters (MSH-2) as its first two values after the segment name:
 
 .. doctest::
 
@@ -245,18 +244,19 @@ as its first two values after the segment name:
     >>> str(new)
     'MSH|^~\\&|SENDER\rPID|1\r'
 
-Setting a field with the accessor syntax of :doc:`accessors` needs the segment
-to exist already. The key is
-``SEGMENT.field.repeat.component.sub-component``, all numbers start at 1, and
-values must be strings. Component and sub-component keys work on an empty
-field or one that already has components; to replace a plain value, assign
-the whole field (``msg["PID.5"] = "Smith^Jo"``):
+Setting a field with an accessor key (see :doc:`accessors`) needs the
+segment to exist already. Keys can use the notation common in HL7
+specifications, such as ``PID-5.2`` (field 5, component 2), or python-hl7's
+dotted form, ``PID.5.1.2`` (field 5, repetition 1, component 2). All numbers
+start at 1, and values must be strings. Component and sub-component keys work
+on an empty field or one that already has components; to replace a plain
+value, assign the whole field (``msg["PID-5"] = "Smith^Jo"``):
 
 .. doctest::
 
-    >>> msg["PID.5.1.1"] = "Smith"
-    >>> msg["PID.5.1.2"] = "Jo"
-    >>> msg["PID.5.1.1"]
+    >>> msg["PID-5.1"] = "Smith"
+    >>> msg["PID-5.2"] = "Jo"
+    >>> msg["PID-5.1"]
     'Smith'
     >>> str(msg)
     'MSH|^~\\&|SENDER|FACILITY|||200202150930||ADT^A01|CNTRL-1|P|2.4\rPID|1||||Smith^Jo\r'
@@ -267,7 +267,7 @@ raises ``KeyError`` if the segment does not exist:
 .. doctest::
 
     >>> msg.assign_field("F", "PID", 1, 8)
-    >>> msg["PID.8"]
+    >>> msg["PID-8"]
     'F'
 
 Assigning does not escape the value. If a value can contain a separator
@@ -279,8 +279,8 @@ character, such as ``|``, ``^``, ``&`` or ``~``, pass it through
     >>> value = msg.escape("Smith & Sons | Ltd")
     >>> value
     'Smith \\T\\ Sons \\F\\ Ltd'
-    >>> msg["PID.6"] = value
-    >>> msg["PID.6"]
+    >>> msg["PID-6"] = value
+    >>> msg["PID-6"]
     'Smith & Sons | Ltd'
 
 ``str(msg)`` gives the HL7 text, with ``\r`` after each segment, ready to
