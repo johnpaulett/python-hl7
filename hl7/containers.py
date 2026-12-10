@@ -218,12 +218,15 @@ class File(Container):
             raise MalformedFileException(
                 "Either both header and trailer must be present or neither"
             )
+        # Each child already ends with the segment terminator, so no separator
+        # goes between them (it would add an empty segment)
+        body = "".join(str(x) for x in self)
+        if not self.header:
+            return body
         return (
-            super().__str__()
-            if not self.header
-            else str(self.header)
+            str(self.header)
             + self.separator
-            + super().__str__()
+            + body
             + str(self.trailer)
             + self.separator
         )
@@ -309,12 +312,15 @@ class Batch(Container):
             raise MalformedBatchException(
                 "Either both header and trailer must be present or neither"
             )
+        # Each child already ends with the segment terminator, so no separator
+        # goes between them (it would add an empty segment)
+        body = "".join(str(x) for x in self)
+        if not self.header:
+            return body
         return (
-            super().__str__()
-            if not self.header
-            else str(self.header)
+            str(self.header)
             + self.separator
-            + super().__str__()
+            + body
             + str(self.trailer)
             + self.separator
         )
