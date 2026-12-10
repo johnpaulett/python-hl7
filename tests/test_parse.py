@@ -505,6 +505,13 @@ class ParseTest(TestCase):
         self.assertIsInstance(msg, hl7.Message)
         self.assertEqual(msg, hl7.parse(sample_hl7))
 
+    def test_str_multi_message_batch_and_file(self):
+        # no empty segment between the messages
+        self.assertEqual(str(hl7.parse_batch(sample_batch1)), sample_batch1)
+        self.assertEqual(str(hl7.parse_file(sample_file1)), sample_file1)
+        two = sample_hl7 + sample_hl7
+        self.assertEqual(str(hl7.parse_batch(two)), two)
+
     def test_parse_batch_empty_segment_line(self):
         clean = hl7.parse_batch(sample_batch1)
         variants = [
