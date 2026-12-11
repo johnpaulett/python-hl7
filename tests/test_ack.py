@@ -174,6 +174,25 @@ class CreateAckErrTest(TestCase):
             self.assertEqual(str(hl7.parse(str(ack))), str(ack))
 
 
+class CreateAckShortMshTest(TestCase):
+    def test_msh9_without_trigger_event(self):
+        for msh9 in ["ADT", ""]:
+            with self.subTest(msh9=msh9):
+                msg = hl7.parse(
+                    f"MSH|^~\\&|SND|SNDFAC|RCV|RCVFAC|2026||{msh9}|MSG001|P|2.5\r"
+                )
+                ack = msg.create_ack()
+                self.assertEqual(ack["MSH.F9.R1.C1"], "ACK")
+                self.assertEqual(ack["MSH.F9.R1.C2"], "")
+                self.assertEqual(ack["MSA.F2"], "MSG001")
+
+    def test_msh_without_version(self):
+        msg = hl7.parse("MSH|^~\\&|SND|SNDFAC|RCV|RCVFAC|2026||ADT^A01|MSG001\r")
+        ack = msg.create_ack()
+        self.assertEqual(ack["MSA.F2"], "MSG001")
+        self.assertEqual(ack["MSH.F12"], "")
+
+
 class AckModeTest(TestCase):
     def test_original_mode(self):
         mode = make_message().ack_mode()
