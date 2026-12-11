@@ -572,39 +572,44 @@ class Message(Container):
            Added ``error``.
         """
         source_msh = self.segment("MSH")
+
+        def source(n):
+            # MSH-n of the source message, "" if its MSH is too short
+            return str(source_msh(n)) if n < len(source_msh) else ""
+
         msh = self.create_segment([self.create_field(["MSH"])])
 
-        msh.assign_field(str(source_msh(1)), 1)
-        msh.assign_field(str(source_msh(2)), 2)
+        msh.assign_field(source(1), 1)
+        msh.assign_field(source(2), 2)
         # Sending application is source receiving application
-        msh.assign_field(
-            str(application) if application is not None else str(source_msh(5)), 3
-        )
+        msh.assign_field(str(application) if application is not None else source(5), 3)
         # Sending facility is source receiving facility
-        msh.assign_field(
-            str(facility) if facility is not None else str(source_msh(6)), 4
-        )
+        msh.assign_field(str(facility) if facility is not None else source(6), 4)
         # Receiving application is source sending application
-        msh.assign_field(str(source_msh(3)), 5)
+        msh.assign_field(source(3), 5)
         # Receiving facility is source sending facility
-        msh.assign_field(str(source_msh(4)), 6)
+        msh.assign_field(source(4), 6)
         msh.assign_field(
             str(datetime.datetime.now(datetime.UTC).strftime("%Y%m%d%H%M%S")), 7
         )
         # Message type code
         msh.assign_field("ACK", 9, 1, 1)
         # Copy trigger event from source
-        msh.assign_field(str(source_msh(9)(1)(2)), 9, 1, 2)
+        try:
+            trigger = str(source_msh(9)(1)(2))
+        except (IndexError, TypeError):  # MSH-9 empty or without a trigger event
+            trigger = ""
+        msh.assign_field(trigger, 9, 1, 2)
         msh.assign_field("ACK", 9, 1, 3)
         msh.assign_field(
             message_id if message_id is not None else generate_message_control_id(), 10
         )
-        msh.assign_field(str(source_msh(11)), 11)
-        msh.assign_field(str(source_msh(12)), 12)
+        msh.assign_field(source(11), 11)
+        msh.assign_field(source(12), 12)
 
         msa = self.create_segment([self.create_field(["MSA"])])
         msa.assign_field(str(ack_code), 1)
-        msa.assign_field(str(source_msh(10)), 2)
+        msa.assign_field(source(10), 2)
         segments = [msh, msa]
 
         if error is not None:
