@@ -505,6 +505,15 @@ class ParseTest(TestCase):
         self.assertIsInstance(msg, hl7.Message)
         self.assertEqual(msg, hl7.parse(sample_hl7))
 
+    def test_parse_segment_without_fields(self):
+        # a segment that is only its ID has no field separator
+        text = sample_hl7.replace("\rPID", "\rZXX\rPID")
+        msg = hl7.parse(text)
+        self.assertEqual(str(msg), text)
+        self.assertEqual(len(msg.segments("ZXX")), 1)
+        self.assertEqual(msg.segment("ZXX")[0][0], "ZXX")
+        self.assertEqual(msg["ZXX.F1"], "")
+
     def test_parse_batch_empty_segment_line(self):
         clean = hl7.parse_batch(sample_batch1)
         variants = [
