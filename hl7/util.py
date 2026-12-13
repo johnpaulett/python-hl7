@@ -162,6 +162,12 @@ def unescape(container, field, app_map=None):
     It cannot:
 
     *   switch code pages / ISO IR character sets
+
+    An escape character without a closing escape character is kept as text,
+    together with the characters after it.
+
+    .. versionchanged:: 0.6.1
+       An unterminated escape sequence is kept instead of removed.
     """
     if not field or field.find(container.esc) == -1:
         return field
@@ -258,5 +264,14 @@ def unescape(container, field, app_map=None):
             in_seq = True
         else:
             rv.append(str(c))
+
+    if in_seq:
+        # No closing escape character (HL7 v2.5.1 section 2.7.1 requires one).
+        # Keep the escape character and what follows it, rather than drop it.
+        logger.warning(
+            "Unterminated escape sequence at %d", len(field) - len(collecting) - 1
+        )
+        rv.append(container.esc)
+        rv.extend(collecting)
 
     return "".join(rv)
