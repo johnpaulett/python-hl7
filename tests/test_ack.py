@@ -192,6 +192,14 @@ class CreateAckShortMshTest(TestCase):
         self.assertEqual(ack["MSA.F2"], "MSG001")
         self.assertEqual(ack["MSH.F12"], "")
 
+    def test_msh_ends_after_encoding_characters(self):
+        msg = hl7.parse("MSH|^~\\&\rPID|1\r")
+        ack = msg.create_ack()
+        self.assertEqual(ack["MSH.F2"], "^~\\&")
+        self.assertEqual(ack["MSH.F3"], "")
+        self.assertEqual(ack["MSH.F9.R1.C1"], "ACK")
+        self.assertEqual(ack["MSH.F9.R1.C2"], "")
+
 
 class AckModeTest(TestCase):
     def test_original_mode(self):
