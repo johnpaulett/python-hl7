@@ -264,6 +264,22 @@ class ParseTest(TestCase):
             msg[1][5], [[["EVERYWOMAN"], ["EVE"], ["E"], [""], [""], ["L"]]]
         )
 
+    def test_header_ends_after_encoding_characters(self):
+        # no field separator follows MSH-2
+        msg = hl7.parse("MSH|^~\\&\rPID|1~2^3&4\r")
+        self.assertEqual(len(msg.segment("MSH")), 3)
+        self.assertEqual(msg["MSH.F2"], "^~\\&")
+        self.assertEqual(msg["PID.F1.R2.C2.S2"], "4")
+        # str() writes the field separator after MSH-2
+        self.assertEqual(str(msg), "MSH|^~\\&|\rPID|1~2^3&4\r")
+
+        batch = hl7.parse_batch("BHS|^~\\&\r" + sample_hl7 + "\rBTS\r")
+        self.assertEqual(str(batch.header), "BHS|^~\\&|")
+        self.assertEqual(len(batch), 1)
+        file = hl7.parse_file("FHS|^~\\&\r" + sample_hl7 + "\rFTS\r")
+        self.assertEqual(str(file.header), "FHS|^~\\&|")
+        self.assertEqual(len(file[0]), 1)
+
     def test_repetition(self):
         msg = hl7.parse(rep_sample_hl7)
         self.assertEqual(msg[1][4], [["Repeat1"], ["Repeat2"]])
@@ -597,3 +613,17 @@ class ParsePlanTest(TestCase):
         with self.assertRaises(ParseException) as cm:
             hl7.parser.create_parse_plan("PID|^~\\&|GHH LAB")
         self.assertIn("must be one of MSH, FHS or BHS", cm.exception.args[0])
+
+    def test_create_parse_plan_header_ends_after_encoding_characters(self):
+        # the encoding characters end with the MSH segment, not at the next
+        # field separator in a later segment; defaults fill in the rest
+        for text in ["MSH|^~\rPID|1\\2&3|X", "MSH|^~", "MSH|"]:
+            with self.subTest(text=text):
+                plan = hl7.parser.create_parse_plan(text)
+                self.assertEqual(plan.separators, "\r|~^&")
+                self.assertEqual(plan.esc, "\\")
+
+    def test_create_parse_plan_without_field_separator(self):
+        with self.assertRaises(ParseException) as cm:
+            hl7.parser.create_parse_plan("MSH\rPID|1")
+        self.assertIn("no field separator", cm.exception.args[0])
