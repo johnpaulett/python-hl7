@@ -21,6 +21,10 @@ Changelog
 * Fixed finding a segment that is only its ID, with no field separator (a
   ``ZXX`` line): :py:meth:`hl7.Message.segments`,
   :py:meth:`hl7.Message.segment` and accessors raised ``KeyError``.
+* :py:meth:`hl7.Message.unescape` keeps an escape sequence that has no closing
+  escape character, and the text after it, instead of removing them, so
+  ``\E\R\`` unescapes to ``\R\``.
+  `python-hl7#84 <https://github.com/johnpaulett/python-hl7/issues/84>`_
 
 .. _changelog-0-6-0:
 
