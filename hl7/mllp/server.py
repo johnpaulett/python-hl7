@@ -7,7 +7,6 @@ from hl7.containers import Message
 from hl7.mllp.exceptions import InvalidBlockError, MessageTooLargeError
 from hl7.mllp.streams import DEFAULT_LIMIT, start_hl7_server
 from hl7.parser import parse as hl7_parse
-from hl7.util import escape
 
 logger = logging.getLogger(__name__)
 
@@ -181,9 +180,9 @@ def _parse_msh(text):
 
 
 def _ack_for(message, error, ack_code=AckCode.AE):
-    """Build an ACK for `message`, falling back to a minimal ACK (with only
-    MSA-2 and MSH-12 copied, if possible) when `message` is missing or its MSH
-    is too incomplete for :py:meth:`hl7.Message.create_ack`.
+    """Build an ACK for `message`, falling back to a minimal ACK, with an empty
+    MSA-2, when `message` is missing or has no MSH segment (a block with only a
+    BHS or FHS).
     """
     if isinstance(message, Message):
         try:
@@ -192,12 +191,4 @@ def _ack_for(message, error, ack_code=AckCode.AE):
             logger.debug("Could not build an ACK from the message", exc_info=True)
 
     stub = hl7_parse("MSH|^~\\&|||||||ACK^||P|\r")
-    if isinstance(message, Message):
-        for field_num in (10, 12):
-            try:
-                value = message.extract_field("MSH", 1, field_num, 1, 1)
-            except Exception:
-                logger.debug("Could not read MSH-%d", field_num, exc_info=True)
-                continue
-            stub.assign_field(escape(stub, value), "MSH", 1, field_num)
     return stub.create_ack(ack_code, error=error)
