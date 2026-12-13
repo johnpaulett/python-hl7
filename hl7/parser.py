@@ -316,6 +316,8 @@ def _split(text, plan):
         seg = text[:3]
         sep0 = text[3]
         sep_end_off = text.find(sep0, 4)
+        if sep_end_off == -1:  # the encoding characters are the last field
+            sep_end_off = len(text)
         seps = text[4:sep_end_off]
         text = text[sep_end_off + 1 :]
         data = [
@@ -351,8 +353,14 @@ def create_parse_plan(strmsg, factory=Factory):
         raise ParseException(
             f"First segment is {strmsg[:3]}, must be one of MSH, FHS or BHS"
         )
-    sep0 = strmsg[3]
-    seps = list(strmsg[3 : strmsg.find(sep0, 4)])
+    # The encoding characters run to the next field separator, or to the end
+    # of the header segment when no other field follows them
+    header = strmsg.split("\r", 1)[0]
+    if len(header) < 4:
+        raise ParseException(f"{header[:3]} segment has no field separator")
+    sep0 = header[3]
+    sep_end_off = header.find(sep0, 4)
+    seps = list(header[3:sep_end_off] if sep_end_off != -1 else header[3:])
 
     separators += seps[0]
     if len(seps) > 2:
