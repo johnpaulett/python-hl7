@@ -258,7 +258,7 @@ wheels = [
 
 [[package]]
 name = "hl7"
-version = "0.6.0"
+version = "0.6.1.dev0"
 source = { editable = "." }
 
 [package.dev-dependencies]
