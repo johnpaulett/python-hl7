@@ -538,6 +538,12 @@ class Message(Container):
         It cannot:
 
         *   switch code pages / ISO IR character sets
+
+        An escape character without a closing escape character is kept as
+        text, together with the characters after it.
+
+        .. versionchanged:: 0.6.1
+           An unterminated escape sequence is kept instead of removed.
         """
         return unescape(self, field, app_map)
 
