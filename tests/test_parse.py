@@ -511,6 +511,8 @@ class ParseTest(TestCase):
         self.assertEqual(str(hl7.parse_file(sample_file1)), sample_file1)
         two = sample_hl7 + sample_hl7
         self.assertEqual(str(hl7.parse_batch(two)), two)
+        two_batches = sample_batch1 + sample_batch1
+        self.assertEqual(str(hl7.parse_file(two_batches)), two_batches)
 
     def test_parse_batch_empty_segment_line(self):
         clean = hl7.parse_batch(sample_batch1)
