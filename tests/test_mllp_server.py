@@ -302,7 +302,7 @@ class ServeHL7Test(IsolatedAsyncioTestCase):
         self.assertEqual(ack["ERR.F8"], "Message could not be parsed")
 
     async def test_incomplete_msh(self):
-        # parses, but has too few MSH fields for create_ack
+        # parses, with too few MSH fields to copy them all into the ACK
         port = await self.serve(lambda message: None)
         reader, writer = await self.connect(port)
         writer.writeblock(b"MSH|^~\\&|SND\rPID|1\r")
@@ -310,6 +310,17 @@ class ServeHL7Test(IsolatedAsyncioTestCase):
         ack = await reader.readmessage()
         self.assertEqual(ack["MSA.1"], "AA")
         self.assertEqual(ack["MSA.2"], "")
+
+    async def test_no_msh(self):
+        # parses, but has no MSH for create_ack to address the ACK from
+        port = await self.serve(lambda message: None)
+        reader, writer = await self.connect(port)
+        writer.writeblock(b"BHS|^~\\&|SND\r")
+        await writer.drain()
+        ack = await reader.readmessage()
+        self.assertEqual(ack["MSA.1"], "AA")
+        self.assertEqual(ack["MSA.2"], "")
+        self.assertEqual(ack["MSH.F12"], "")
 
     async def test_timeout_closes_idle_connection(self):
         port = await self.serve(lambda message: None, timeout=0.05)
