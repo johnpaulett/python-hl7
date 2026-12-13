@@ -1,8 +1,26 @@
 Changelog
 =========
 
-0.6.1 - Unreleased
-------------------
+.. _changelog-0-6-1:
+
+0.6.1 - December 2026
+---------------------
+
+* Fixed ``str()`` of a :py:class:`hl7.Batch` or :py:class:`hl7.File` with more
+  than one message, which put an empty segment (``\r\r``) between the
+  messages. Parsed batches and files now give back the text they were parsed
+  from, and sending ``str(batch)`` over MLLP no longer sends an empty segment.
+* :py:meth:`hl7.Message.create_ack` no longer raises on an MSH that ends before
+  MSH-12, or whose MSH-9 is empty or has no trigger event. Missing fields are
+  left empty in the ACK, so :py:func:`hl7.mllp.serve_hl7` answers these
+  messages with a full ACK instead of its minimal fallback.
+* Fixed parsing an MSH, BHS or FHS that ends after the encoding characters
+  (``MSH|^~\&``), which repeated the segment as extra fields and could take
+  the separators from a later segment. A header with no field separator raises
+  ``hl7.ParseException`` instead of ``IndexError``.
+* Fixed finding a segment that is only its ID, with no field separator (a
+  ``ZXX`` line): :py:meth:`hl7.Message.segments`,
+  :py:meth:`hl7.Message.segment` and accessors raised ``KeyError``.
 
 .. _changelog-0-6-0:
 
