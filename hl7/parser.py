@@ -301,6 +301,9 @@ def _split(text, plan):
         return text
 
     if not plan.applies(text):
+        if plan.containers[0] == plan.factory.create_segment:
+            # A segment with only its ID (e.g. "ZXX") still holds a field
+            text = plan.next().container([text])
         return plan.container([text])
 
     # Parsing of the first segment is awkward because it contains
