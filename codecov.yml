@@ -1,0 +1,10 @@
+coverage:
+  status:
+    project:
+      default:
+        # A change that only moves coverage by a few lines shouldn't fail;
+        # the patch check below holds new code to the project's coverage
+        threshold: 0.5%
+    patch:
+      default:
+        target: auto
