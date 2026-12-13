@@ -415,6 +415,21 @@ class ParseTest(TestCase):
         self.assertEqual(msg.unescape("\\X20202020\\"), "    ")
         self.assertEqual(msg.unescape("\\Xe1\\\\Xe9\\\\Xed\\\\Xf3\\\\Xfa\\"), "áéíóú")
 
+    def test_unescape_unterminated_sequence(self):
+        # an escape character with no closing one is kept, not dropped
+        msg = hl7.parse(rep_sample_hl7)
+        cases = {
+            "\\E\\R\\": "\\R\\",
+            "abc\\": "abc\\",
+            "abc\\F": "abc\\F",
+            "\\F\\x\\Xzz": "|x\\Xzz",
+        }
+        for text, expected in cases.items():
+            with self.subTest(text=text):
+                with self.assertLogs("hl7.util", "WARNING") as logs:
+                    self.assertEqual(msg.unescape(text), expected)
+                self.assertNotIn(text, logs.output[0])
+
     def test_escape(self):
         msg = hl7.parse(rep_sample_hl7)
 
