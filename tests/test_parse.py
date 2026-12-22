@@ -463,6 +463,18 @@ class ParseTest(TestCase):
             with self.subTest(text=text):
                 self.assertEqual(msg.unescape(msg.escape(text)), text)
 
+    def test_escape_characters_above_latin1(self):
+        # A hex escape holds one byte per pair of digits, so a character above
+        # U+00FF has none. "€" used to become "\X20ac\", which unescapes to " ¬".
+        msg = hl7.parse(rep_sample_hl7)
+
+        self.assertEqual(msg.escape("€"), "€")
+        self.assertEqual(msg.escape("Zoë €|5"), "Zo\\Xeb\\ €\\F\\5")
+
+        for text in ["€", "Ā", "Łódź", "東京", "😀", "Zoë €|5"]:
+            with self.subTest(text=text):
+                self.assertEqual(msg.unescape(msg.escape(text)), text)
+
     def test_file(self):
         # Extract message from file
         self.assertTrue(hl7.isfile(sample_file))
