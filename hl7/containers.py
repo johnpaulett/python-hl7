@@ -530,6 +530,8 @@ class Message(Container):
         At the moment, this functionality can:
 
         *   replace the parsing characters (2.10.4)
+        *   replace the truncation character, ``\\P\\``, with ``#`` (HL7 v2.7 and
+            later)
         *   replace highlight characters (2.10.3)
         *   replace hex characters. (2.10.5)
         *   replace rich text characters (2.10.6)
@@ -544,6 +546,9 @@ class Message(Container):
 
         .. versionchanged:: 0.6.1
            An unterminated escape sequence is kept instead of removed.
+
+        .. versionchanged:: 0.6.2
+           ``\\P\\`` is replaced with ``#`` instead of removed.
         """
         return unescape(self, field, app_map)
 
