@@ -12,6 +12,39 @@ class DatetimeTest(TestCase):
                     parse_datetime(value)
                 self.assertEqual(str(cm.exception), f"Malformed HL7 datetime {value}")
 
+    def test_parse_datetime_malformed_rest(self):
+        # The start is a valid DTM, but the value as a whole is not
+        for value in [
+            "2010-06-15",
+            "2010/06/15",
+            "20100615T1230",
+            "20100615 1230",
+            "20100615bogus",
+            "20100615+01",
+            "20100615+01:00",
+            "19700",
+            "2010115",
+            "20100615123",
+            "201006151230.5",
+        ]:
+            with self.subTest(value=value):
+                with self.assertRaises(ValueError) as cm:
+                    parse_datetime(value)
+                self.assertEqual(str(cm.exception), f"Malformed HL7 datetime {value}")
+
+    def test_parse_datetime_precision(self):
+        for value, expected in [
+            ("2010", datetime(2010, 1, 1)),
+            ("201006", datetime(2010, 6, 1)),
+            ("20100615", datetime(2010, 6, 15)),
+            ("2010061512", datetime(2010, 6, 15, 12)),
+            ("201006151230", datetime(2010, 6, 15, 12, 30)),
+            ("20100615123007", datetime(2010, 6, 15, 12, 30, 7)),
+            ("20100615 ", datetime(2010, 6, 15)),
+        ]:
+            with self.subTest(value=value):
+                self.assertEqual(parse_datetime(value), expected)
+
     def test_tzname(self):
         # _UTCOffset.tzname is +/-HHMM, zero padded
         for minutes, name in [
