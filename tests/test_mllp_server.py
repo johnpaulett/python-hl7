@@ -68,6 +68,31 @@ class ServeHL7Test(IsolatedAsyncioTestCase):
         ack = await self.send(reader, writer, make_message("MSG00002"))
         self.assertEqual(ack["MSA.2"], "MSG00002")
 
+    async def test_undecodable_msh(self):
+        def handler(message):
+            self.fail("the handler must not be called")
+
+        text = str(make_message()).replace("SNDFAC", "H\xf4pital")
+        for encoding, block in [
+            (None, text.encode("latin-1")),
+            ("cp1252", text.encode("cp1252").replace(b"\xf4", b"\x81")),
+            ("utf-8", text.encode("latin-1")),
+        ]:
+            with self.subTest(encoding=encoding):
+                port = await self.serve(handler, encoding=encoding)
+                reader, writer = await self.connect(port)
+                reader.encoding = encoding or "ascii"
+                writer.writeblock(block)
+                ack = await reader.readmessage()
+                self.assertEqual(ack["MSA.1"], "AR")
+                self.assertEqual(ack["MSA.2"], "MSG00001")
+                self.assertEqual(ack["MSH.5"], "SND")
+
+                # the connection is still usable
+                writer.writeblock(block)
+                ack = await reader.readmessage()
+                self.assertEqual(ack["MSA.1"], "AR")
+
     async def test_handler_returns_none(self):
         async def handler(message):
             return None
