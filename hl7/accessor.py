@@ -56,17 +56,12 @@ class Accessor(
             if self.segment_num == 1
             else self.segment + str(self.segment_num)
         )
-        return ".".join(
-            str(f)
-            for f in [
-                seg,
-                self.field_num,
-                self.repeat_num,
-                self.component_num,
-                self.subcomponent_num,
-            ]
-            if f is not None
-        )
+        nums = list(self[2:])
+        while nums and nums[-1] is None:
+            nums.pop()
+        # A number left out before a later one means the first, and has to be
+        # written to keep the later ones in place
+        return ".".join([seg, *("1" if n is None else str(n) for n in nums)])
 
     def __str__(self):
         return self.key

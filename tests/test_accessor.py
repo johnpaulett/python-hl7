@@ -5,6 +5,12 @@ from hl7 import Accessor, Field, Message, Segment
 
 
 class AccessorTest(TestCase):
+    def test_key_with_gaps(self):
+        accessor = Accessor("OBX", 2, field_num=5, component_num=3)
+        self.assertEqual(accessor.key, "OBX2.5.1.3")
+        self.assertEqual(Accessor.parse_key(accessor.key), Accessor("OBX", 2, 5, 1, 3))
+        self.assertEqual(Accessor("PID", 1, 3, None, None, 2).key, "PID.3.1.1.2")
+
     def test_key(self):
         self.assertEqual("FOO", Accessor("FOO").key)
         self.assertEqual("FOO2", Accessor("FOO", 2).key)
