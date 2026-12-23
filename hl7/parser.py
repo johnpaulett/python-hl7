@@ -108,6 +108,7 @@ def _create_batch(batch, messages, encoding, factory):
         "sequence": [
             parse(message, encoding=encoding, factory=factory) for message in messages
         ],
+        "factory": factory,
     }
     # If the BHS/BTS were present, use those to set up the batch
     # otherwise default
@@ -115,7 +116,6 @@ def _create_batch(batch, messages, encoding, factory):
         batch = parse(batch, encoding=encoding, factory=factory)
         kwargs["esc"] = batch.esc
         kwargs["separators"] = batch.separators
-        kwargs["factory"] = batch.factory
     parsed = factory.create_batch(**kwargs)
     # If the BHS/BTS were present then set them
     if batch:
@@ -190,13 +190,13 @@ def _create_file(file, batches, encoding, factory):
         "sequence": [
             _create_batch(batch[0], batch[1], encoding, factory) for batch in batches
         ],
+        "factory": factory,
     }
     # If the FHS/FTS are present, use them to set up the file
     if file:
         file = parse(file, encoding=encoding, factory=factory)
         kwargs["esc"] = file.esc
         kwargs["separators"] = file.separators
-        kwargs["factory"] = file.factory
     parsed = factory.create_file(**kwargs)
     # If the FHS/FTS are present, add them
     if file:
@@ -322,13 +322,22 @@ def _split(text, plan):
         text = text[sep_end_off + 1 :]
         data = [
             plan.factory.create_field(
-                sequence=[seg], esc=plan.esc, separators=plan.separators
+                sequence=[seg],
+                esc=plan.esc,
+                separators=plan.separators,
+                factory=plan.factory,
             ),
             plan.factory.create_field(
-                sequence=[sep0], esc=plan.esc, separators=plan.separators
+                sequence=[sep0],
+                esc=plan.esc,
+                separators=plan.separators,
+                factory=plan.factory,
             ),
             plan.factory.create_field(
-                sequence=[seps], esc=plan.esc, separators=plan.separators
+                sequence=[seps],
+                esc=plan.esc,
+                separators=plan.separators,
+                factory=plan.factory,
             ),
         ]
     else:

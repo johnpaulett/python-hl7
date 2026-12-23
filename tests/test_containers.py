@@ -174,6 +174,21 @@ class FactoryTest(TestCase):
         self.assertIsInstance(s[0](3)(1)(1), TestComponent)
         self.assertEqual("1554-5", s[0](3)(1)(1)(1))
 
+    def test_header_fields_keep_factory(self):
+        msh = hl7.parse(sample_hl7, factory=TestFactory).segment("MSH")
+        for field in msh:
+            self.assertIs(field.factory, TestFactory)
+        self.assertIsInstance(msh(1).create_repetition([]), TestRepetition)
+
+    def test_batch_and_file_without_header_keep_factory(self):
+        two = sample_hl7 + sample_hl7
+        batch = hl7.parse_batch(two, factory=TestFactory)
+        self.assertIsInstance(batch.create_message([]), TestMessage)
+        self.assertIsInstance(batch.create_header(), TestSegment)
+        file = hl7.parse_file(two, factory=TestFactory)
+        self.assertIsInstance(file.create_message([]), TestMessage)
+        self.assertIsInstance(file[0].create_message([]), TestMessage)
+
     def test_ack(self):
         msg = hl7.parse(sample_hl7, factory=TestFactory)
         ack = msg.create_ack()
