@@ -563,6 +563,15 @@ class ReadStreamTest(TestCase):
 
         self.assertEqual(list(read_stream(stream)), messages)
 
+    def test_newline_between_blocks(self):
+        messages = [self.make_message(1, 80), self.make_message(2, 80)]
+        for newline in [b"\n", b"\r\n"]:
+            with self.subTest(newline=newline):
+                blocks = [SB + m + EB + CR + newline for m in messages]
+                stream = BytesIO(b"".join(blocks))
+
+                self.assertEqual(list(read_stream(stream)), messages)
+
     def test_unterminated_message_raises(self):
         stream = BytesIO(SB + self.make_message(1, RECV_BUFFER + 10))
 
