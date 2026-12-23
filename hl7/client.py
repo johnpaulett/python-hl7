@@ -195,9 +195,10 @@ def read_loose(stream):
     # Windows & Unix new lines to segment separators
     data = data.replace(b"\r\n", b"\r").replace(b"\n", b"\r")
 
-    for m in data.split(START_BLOCK):
+    # the first element is what comes before the first message (nothing, a
+    # blank line, a byte order mark...), so it is not a message
+    for m in data.split(START_BLOCK)[1:]:
         if not m:
-            # the first element will not have any data from the split
             continue
 
         # strip any trailing whitespace
