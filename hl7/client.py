@@ -170,7 +170,8 @@ def read_stream(stream):
         _buffer = messages.pop(-1)
 
         for m in messages:
-            yield m.strip(SB + CR)
+            # files often have a line feed after each <EB><CR>
+            yield m.strip(SB + CR + b"\n")
 
     if len(_buffer.strip()) > 0:
         raise MLLPException(f"buffer not terminated: {_buffer}")
