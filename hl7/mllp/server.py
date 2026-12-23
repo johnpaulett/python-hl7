@@ -145,6 +145,8 @@ async def _receive_and_handle(call_handler, reader):
     except UnicodeDecodeError:
         logger.warning("Could not decode a message as %s", reader.encoding)
         text = block.decode(reader.encoding, "replace")
+        # The ACK repeats MSH fields, and U+FFFD can't be sent in most encodings
+        text = text.encode(reader.encoding, "replace").decode(reader.encoding)
         return _ack_for(
             _parse_msh(text), AckError(text="Message could not be decoded"), AckCode.AR
         )
