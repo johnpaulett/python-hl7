@@ -795,7 +795,9 @@ class Segment(Container):
                 return ""  # Assume non-present optional value
             raise IndexError(f"Field not present: {accessor.key}")
 
-        rep = field(repeat_num)
+        # assign_field() pads skipped fields with an empty Field, which has no
+        # repetition; read it like the empty field it is serialized to
+        rep = field(repeat_num) if field or repeat_num > 1 else ""
 
         if not isinstance(rep, Repetition):
             # leaf

@@ -135,6 +135,28 @@ class MessageTest(TestCase):
         self.assertRegex(str(ack["MSH.7"]), r"^\d{14}$")
 
 
+class ExtractSkippedFieldTest(TestCase):
+    """Fields skipped by assign_field() read like parsed empty fields."""
+
+    def test_skipped_field(self):
+        msg = hl7.parse("MSH|^~\\&|A\rPID|1\r")
+        msg["PID.5"] = "Smith"
+        for source in (msg, hl7.parse(str(msg))):
+            with self.subTest(source=source):
+                self.assertEqual(source["PID.5"], "Smith")
+                self.assertEqual(source["PID.3"], "")
+                self.assertEqual(source["PID-3.1"], "")
+                with self.assertRaises(IndexError):
+                    source["PID-3.2"]
+                with self.assertRaises(IndexError):
+                    source["PID-3[2]"]
+
+    def test_ack_security_field(self):
+        # create_ack() does not set MSH-8
+        ack = hl7.parse(sample_hl7).create_ack()
+        self.assertEqual(ack["MSH.8"], "")
+
+
 class TestMessage(hl7.Message):
     pass
 
