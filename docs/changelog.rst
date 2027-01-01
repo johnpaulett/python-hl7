@@ -12,7 +12,7 @@ using up the memory of the process or filling its logs.
 
 * :py:meth:`hl7.Message.unescape`, and so reading a field with an accessor, limits
   the text that the repeat counts of formatting commands (``\.in5\``) can add to
-  one value to 64 KiB. A few bytes could ask for gigabytes before, and
+  one value to 64 KiB, or 16 times its length if that is more. A few bytes could ask for gigabytes before, and
   :py:func:`hl7.mllp.serve_hl7` could do so before calling the handler. A count
   that is not a number no longer raises ``ValueError``.
 * :py:meth:`hl7.Message.unescape` logs one warning for a value with escape
@@ -25,7 +25,9 @@ using up the memory of the process or filling its logs.
 * :py:func:`hl7.parse_batch`, :py:func:`hl7.parse_file` and
   :py:func:`hl7.parse_hl7` no longer split a batch or file at characters such as
   U+2028 and U+0085, which could turn the text of a field into a separate message.
-  Line feeds inside a field are kept.
+  Line feeds inside a field are kept, and blank lines before the first message are
+  skipped. The ``ParseException`` for a segment before the first header no longer
+  has the text of the segment.
 * :py:func:`hl7.mllp.serve_hl7` sends the ``AR`` ACK for a message with a
   character that can't be decoded in its MSH. It closed the connection before.
 * :py:meth:`hl7.Message.escape` keeps characters above U+00FF. They were written as
