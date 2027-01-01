@@ -83,6 +83,10 @@ message, so:
   `feat(mllp): ...`, `docs: ...`, `chore: ...`.
 - In the description, say what changes for users of the library, and any
   compatibility concerns. End with `Closes #N` when there is an issue.
+- Keep tool metadata out of the description, since it ends up in the git
+  history: no attribution comments (`<!-- ... -->`), "Requested by" lines, or
+  links to private sessions or project threads. Saying that AI was used is
+  welcome.
 
 ## Commits and pull requests
 
