@@ -7,8 +7,8 @@ Older releases are not patched, so please upgrade to the latest version.
 
 | Version | Supported |
 | ------- | --------- |
-| 0.5.x (latest release and `main`) | Yes |
-| < 0.5 | No |
+| Latest release and `main` | Yes |
+| Older releases | No |
 
 ## Reporting a vulnerability
 

@@ -1,0 +1,16 @@
+version: 2
+updates:
+  # The workflows pin actions to commits; this keeps the pins current
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
+    # Leave time for a compromised release to be caught, as for uv.lock
+    cooldown:
+      default-days: 7
+    groups:
+      actions:
+        patterns: ["*"]
+    commit-message:
+      prefix: chore
+      include: scope
