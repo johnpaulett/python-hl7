@@ -402,6 +402,29 @@ class MLLPSendTest(TestCase):
             SB + b"MSH|^~\\&|foo\rbar" + EB + CR
         )
 
+    def test_loose_data_before_first_message(self):
+        self.option_values.loose = True
+        for prefix in [b"\n", b"\r\n\r\n", b"\xef\xbb\xbf"]:
+            with self.subTest(prefix=prefix):
+                self.mock_socket().sendall.reset_mock()
+                self.write(prefix + SB + b"MSH|^~\\&|1\nPID|2" + EB + CR)
+
+                mllp_send()
+
+                self.mock_socket().sendall.assert_called_once_with(
+                    SB + b"MSH|^~\\&|1\rPID|2" + EB + CR
+                )
+
+    def test_loose_empty_message(self):
+        self.option_values.loose = True
+        self.write(b"MSH|^~\\&|1\nPID|2\nMSH|^~\\&|")
+
+        mllp_send()
+
+        self.mock_socket().sendall.assert_called_once_with(
+            SB + b"MSH|^~\\&|1\rPID|2" + EB + CR
+        )
+
     def test_loose_no_mllp_characters(self):
         self.option_values.loose = True
         self.write(b"MSH|^~\\&|foo\r\nbar\r\n")
