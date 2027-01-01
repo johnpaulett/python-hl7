@@ -12,9 +12,9 @@ using up the memory of the process or filling its logs.
 
 * :py:meth:`hl7.Message.unescape`, and so reading a field with an accessor, limits
   the text that the repeat counts of formatting commands (``\.in5\``) can add to
-  one value to 64 KiB, or 16 times its length if that is more. A few bytes could ask for gigabytes before, and
-  :py:func:`hl7.mllp.serve_hl7` could do so before calling the handler. A count
-  that is not a number no longer raises ``ValueError``.
+  one value to 64 KiB, or 16 times its length if that is more. A few bytes could ask
+  for gigabytes before, and :py:func:`hl7.mllp.serve_hl7` could do so before calling
+  the handler. A count that is not a number no longer raises ``ValueError``.
 * :py:meth:`hl7.Message.unescape` logs one warning for a value with escape
   sequences that can't be decoded, without the value. It logged the whole value
   for each sequence before, which could write gigabytes, and put message content
