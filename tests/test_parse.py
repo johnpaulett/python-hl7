@@ -584,6 +584,41 @@ class ParseTest(TestCase):
                 self.assertEqual(batch.trailer[1][0], "2")
                 self.assertEqual(batch[1].segment("PID")[3][0][0][0], "0000112234")
 
+    def test_parse_batch_and_file_field_with_line_boundary(self):
+        # str.splitlines() also splits at these, but they are not HL7 delimiters,
+        # so the text after one must not become a segment or message of its own
+        for char in ["\x1c", "\x1d", "\x1e", "\x85", "\u2028", "\u2029"]:
+            field = f"note {char}MSH|^~\\&|OTHER|X|||||ADT^A08|999|P|2.5"
+            message = f"MSH|^~\\&|A|B|||||ORU^R01|1|P|2.5\rOBX|1|TX|||{field}\r"
+            batch = f"BHS|^~\\&|A\r{message}BTS|1\r"
+            with self.subTest(char=char):
+                parsed = hl7.parse_batch(batch)
+                self.assertEqual(len(parsed), 1)
+                self.assertEqual(str(parsed[0]), message)
+                parsed = hl7.parse_file(f"FHS|^~\\&|A\r{batch}FTS|1\r")
+                self.assertEqual([len(b) for b in parsed], [1])
+                self.assertEqual(str(parsed[0][0]), message)
+
+    def test_parse_batch_and_file_line_ends(self):
+        message = "MSH|^~\\&|A|B|||||ORU^R01|1|P|2.5\rOBX|1|TX|||note\r"
+        batch = f"BHS|^~\\&|A\r{message}{message}BTS|2\r"
+        file = f"FHS|^~\\&|A\r{batch}FTS|1\r"
+        for end in ["\r", "\r\n", "\r\r\n"]:
+            with self.subTest(end=end):
+                self.assertEqual(str(hl7.parse_batch(batch.replace("\r", end))), batch)
+                self.assertEqual(str(hl7.parse_file(file.replace("\r", end))), file)
+
+        # messages separated by only a line feed, vertical tab or form feed
+        header = "MSH|^~\\&|A|B|||||ORU^R01|1|P|2.5"
+        for end in ["\n", "\v", "\f"]:
+            with self.subTest(end=end):
+                parsed = hl7.parse_batch(end.join([header, header]))
+                self.assertEqual([str(m) for m in parsed], [header + "\r"] * 2)
+
+    def test_parse_batch_keeps_line_feed_in_field(self):
+        message = "MSH|^~\\&|A|B|||||ORU^R01|1|P|2.5\rOBX|1|TX|||one \n two\r"
+        self.assertEqual(str(hl7.parse_batch(message)[0]), message)
+
     def test_parse_file_empty_segment_line(self):
         clean = hl7.parse_file(sample_file1)
         variants = [
