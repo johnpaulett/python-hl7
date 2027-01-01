@@ -148,8 +148,10 @@ def escape(container, field, app_map=None):
 
 # Most characters that the repeat counts of formatting commands (\.in5\, \.sp3\)
 # can add to one value. The counts come from the message, so without a limit a few
-# bytes could ask for gigabytes.
+# bytes could ask for gigabytes. A long value can add more, up to a multiple of its
+# length, so that a long report keeps all its line breaks and indents.
 _MAX_REPEATED_CHARS = 64 * 1024
+_MAX_REPEATED_RATIO = 16
 
 
 def unescape(container, field, app_map=None):
@@ -179,7 +181,8 @@ def unescape(container, field, app_map=None):
     *   switch code pages / ISO IR character sets
 
     A formatting command whose repeat count is not a number, or would bring the text
-    added by repeat counts above 64 KiB for this value, is removed.
+    added by repeat counts above 64 KiB (or 16 times the length of the value, if that
+    is more), is removed.
 
     An escape character without a closing escape character is kept as text,
     together with the characters after it.
@@ -216,7 +219,9 @@ def unescape(container, field, app_map=None):
     rv = []
     collecting = []
     in_seq = False
+    max_repeated = max(_MAX_REPEATED_CHARS, _MAX_REPEATED_RATIO * len(field))
     repeated = 0
+    over_limit = 0
     ignored = 0
     for offset, c in enumerate(field):
         if in_seq:
@@ -245,8 +250,9 @@ def unescape(container, field, app_map=None):
                     except ValueError:
                         ignored += 1
                         continue
-                    if repeated + len(ch) * count > _MAX_REPEATED_CHARS:
-                        ignored += 1
+                    # the count is checked by itself for a ch that is empty
+                    if max(count, repeated + len(ch) * count) > max_repeated:
+                        over_limit += 1
                         continue
                     repeated += len(ch) * count
                     rv.append(ch * count)
@@ -258,8 +264,11 @@ def unescape(container, field, app_map=None):
                 elif value[0] == "X":  # Hex encoded Bytes: 2.10.5
                     value = value[1:]
                     try:
-                        for off in range(0, len(value), 2):
-                            rv.append(chr(int(value[off : off + 2], 16)))
+                        # a list, so that nothing is added if any pair is invalid
+                        rv += [
+                            chr(int(value[off : off + 2], 16))
+                            for off in range(0, len(value), 2)
+                        ]
                     except ValueError:
                         ignored += 1
                 else:
@@ -280,9 +289,16 @@ def unescape(container, field, app_map=None):
         rv.append(container.esc)
         rv.extend(collecting)
 
+    # One record for the whole value, without its text: it can hold patient data, and
+    # a message can have any number of these sequences.
+    if over_limit:
+        logger.warning(
+            "Removed %d formatting commands, their repeat counts add more than %d"
+            " characters",
+            over_limit,
+            max_repeated,
+        )
     if ignored:
-        # One record for the whole value, without its text: it can hold patient
-        # data, and a message can have any number of these sequences.
         logger.warning("Ignored %d escape sequences that can't be decoded", ignored)
 
     return "".join(rv)

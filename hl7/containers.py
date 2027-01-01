@@ -547,7 +547,8 @@ class Message(Container):
         *   switch code pages / ISO IR character sets
 
         A formatting command whose repeat count is not a number, or would bring
-        the text added by repeat counts above 64 KiB for this value, is removed.
+        the text added by repeat counts above 64 KiB (or 16 times the length of the
+        value, if that is more), is removed.
 
         An escape character without a closing escape character is kept as
         text, together with the characters after it.

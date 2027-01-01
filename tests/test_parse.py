@@ -429,8 +429,8 @@ class ParseTest(TestCase):
     def test_unescape_repeat_count_limit(self):
         # the count comes from the message, so it can't decide the memory used
         msg = hl7.parse(rep_sample_hl7)
-        for count in ["65537", "10000000", "9" * 5000, "x", "1.5"]:
-            for command in ["sk", "sp", "in"]:
+        for count in ["65537", "10000000", "9" * 30, "9" * 5000, "x", "1.5"]:
+            for command in ["sk", "sp", "in", "fi", "nf"]:
                 with self.subTest(command=command, count=count[:20]):
                     with self.assertLogs("hl7.util", "WARNING") as logs:
                         value = msg.unescape(f"a\\.{command}{count}\\b")
@@ -442,6 +442,23 @@ class ParseTest(TestCase):
             self.assertEqual(len(msg.unescape("\\.sk40000\\" * 50)), 40000)
         with self.assertLogs("hl7.util", "WARNING"):
             self.assertEqual(msg.unescape("\\.zz9\\", {".zz": "x" * 10000}), "")
+
+        with self.assertLogs("hl7.util", "WARNING"):
+            self.assertEqual(msg.unescape("a\\.zz" + "9" * 30 + "\\", {".zz": ""}), "a")
+
+    def test_unescape_repeat_count_long_value(self):
+        # many normal counts in a long report are not limited
+        msg = hl7.parse(rep_sample_hl7)
+        report = "".join(f"\\.in8\\line {i}\\.sp1\\" for i in range(5000))
+        with self.assertNoLogs("hl7.util"):
+            value = msg.unescape(report)
+        self.assertEqual(value, "".join(f"{' ' * 32}line {i}\r" for i in range(5000)))
+
+    def test_unescape_invalid_hex(self):
+        # removed as a whole, also when it starts with valid pairs
+        msg = hl7.parse(rep_sample_hl7)
+        with self.assertLogs("hl7.util", "WARNING"):
+            self.assertEqual(msg.unescape("a\\X41zz\\b"), "ab")
 
     def test_unescape_logs_once_without_the_value(self):
         msg = hl7.parse(rep_sample_hl7)
