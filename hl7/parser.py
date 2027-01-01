@@ -24,13 +24,19 @@ _SEGMENT_END = re.compile(
 )
 
 
-def parse_hl7(line, encoding="utf-8", factory=Factory):
+def parse_hl7(line, encoding="utf-8", factory=Factory, fast=False):
     """Returns a instance of the :py:class:`hl7.Message`, :py:class:`hl7.Batch`
     or :py:class:`hl7.File` that allows indexed access to the data elements or
     messages or batches respectively.
 
     A custom :py:class:`hl7.Factory` subclass can be passed in to be used when
     constructing the message/batch/file and its components.
+
+    When ``fast=True``, uses the optional ``hl7hippo`` SIMD engine to parse
+    messages lazily (requires ``pip install 'hl7[fast]'``).
+
+    .. versionchanged:: 0.6.3
+       Added the optional ``fast`` parameter.
 
     .. note::
 
@@ -62,23 +68,30 @@ def parse_hl7(line, encoding="utf-8", factory=Factory):
         line = line.decode(encoding)
     # If it is an HL7 message, parse as normal
     if ishl7(line):
-        return parse(line, encoding=encoding, factory=factory)
+        return parse(line, encoding=encoding, factory=factory, fast=fast)
     # If we have a batch, then parse the batch
     elif isbatch(line):
-        return parse_batch(line, encoding=encoding, factory=factory)
+        return parse_batch(line, encoding=encoding, factory=factory, fast=fast)
     # If we have a file, parse the HL7 file
     elif isfile(line):
-        return parse_file(line, encoding=encoding, factory=factory)
+        return parse_file(line, encoding=encoding, factory=factory, fast=fast)
     # Not an HL7 message
     raise ValueError("line is not HL7")
 
 
-def parse(lines, encoding="utf-8", factory=Factory):
+def parse(lines, encoding="utf-8", factory=Factory, fast=False):
     """Returns a instance of the :py:class:`hl7.Message` that allows
     indexed access to the data elements.
 
     A custom :py:class:`hl7.Factory` subclass can be passed in to be used when
     constructing the message and its components.
+
+    When ``fast=True``, uses the optional ``hl7hippo`` SIMD engine and returns
+    a lazy :py:class:`hl7.FastMessage` subclass of :py:class:`hl7.Message`
+    (requires ``pip install 'hl7[fast]'``).
+
+    .. versionchanged:: 0.6.3
+       Added the optional ``fast`` parameter.
 
     .. note::
 
@@ -104,6 +117,10 @@ def parse(lines, encoding="utf-8", factory=Factory):
     .. [#] http://wiki.hl7.org/index.php?title=Character_Set_used_in_v2_messages
 
     """
+    if fast:
+        from .fast import parse_fast
+
+        return parse_fast(lines, encoding=encoding, factory=factory)
     # Ensure we are working with unicode data, decode the bytestring
     # if needed
     if isinstance(lines, bytes):
@@ -134,18 +151,19 @@ def _split_segments(text):
             yield segment + "\r"
 
 
-def _create_batch(batch, messages, encoding, factory):
+def _create_batch(batch, messages, encoding, factory, fast=False):
     """Creates a :py:class:`hl7.Batch`"""
     kwargs = {
         "sequence": [
-            parse(message, encoding=encoding, factory=factory) for message in messages
+            parse(message, encoding=encoding, factory=factory, fast=fast)
+            for message in messages
         ],
         "factory": factory,
     }
     # If the BHS/BTS were present, use those to set up the batch
     # otherwise default
     if batch:
-        batch = parse(batch, encoding=encoding, factory=factory)
+        batch = parse(batch, encoding=encoding, factory=factory, fast=fast)
         kwargs["esc"] = batch.esc
         kwargs["separators"] = batch.separators
     parsed = factory.create_batch(**kwargs)
@@ -159,7 +177,7 @@ def _create_batch(batch, messages, encoding, factory):
     return parsed
 
 
-def parse_batch(lines, encoding="utf-8", factory=Factory):
+def parse_batch(lines, encoding="utf-8", factory=Factory, fast=False):
     """Returns a instance of a :py:class:`hl7.Batch`
     that allows indexed access to the messages.
 
@@ -218,19 +236,20 @@ def parse_batch(lines, encoding="utf-8", factory=Factory):
                     f"Segment received before message header {line[:3]}"
                 )
             messages[-1] += line
-    return _create_batch(batch, messages, encoding, factory)
+    return _create_batch(batch, messages, encoding, factory, fast=fast)
 
 
-def _create_file(file, batches, encoding, factory):
+def _create_file(file, batches, encoding, factory, fast=False):
     kwargs = {
         "sequence": [
-            _create_batch(batch[0], batch[1], encoding, factory) for batch in batches
+            _create_batch(batch[0], batch[1], encoding, factory, fast=fast)
+            for batch in batches
         ],
         "factory": factory,
     }
     # If the FHS/FTS are present, use them to set up the file
     if file:
-        file = parse(file, encoding=encoding, factory=factory)
+        file = parse(file, encoding=encoding, factory=factory, fast=fast)
         kwargs["esc"] = file.esc
         kwargs["separators"] = file.separators
     parsed = factory.create_file(**kwargs)
@@ -244,7 +263,7 @@ def _create_file(file, batches, encoding, factory):
     return parsed
 
 
-def parse_file(lines, encoding="utf-8", factory=Factory):
+def parse_file(lines, encoding="utf-8", factory=Factory, fast=False):
     """Returns a instance of the :py:class:`hl7.File` that allows
     indexed access to the batches.
 
@@ -327,7 +346,7 @@ def parse_file(lines, encoding="utf-8", factory=Factory):
                 messages[-1] += line
     if messages:  # add the default batch, if we have one
         batches.append([None, messages])
-    return _create_file(file, batches, encoding, factory)
+    return _create_file(file, batches, encoding, factory, fast=fast)
 
 
 def _split(text, plan):

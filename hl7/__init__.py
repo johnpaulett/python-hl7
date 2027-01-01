@@ -29,6 +29,7 @@ from .exceptions import (
     MalformedSegmentException,
     ParseException,
 )
+from .fast import FastMessage
 from .parser import parse, parse_batch, parse_file, parse_hl7
 from .util import generate_message_control_id, isbatch, isfile, ishl7, split_file
 
@@ -52,6 +53,7 @@ __all__ = [
     "Component",
     "Container",
     "Factory",
+    "FastMessage",
     "Field",
     "File",
     "HL7Exception",

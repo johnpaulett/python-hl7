@@ -45,6 +45,9 @@ Documentation = "https://python-hl7.readthedocs.io/"
 Changelog = "https://python-hl7.readthedocs.io/en/latest/changelog.html"
 Issues = "https://github.com/johnpaulett/python-hl7/issues"
 
+[project.optional-dependencies]
+fast = ["hl7hippo>=0.1.0"]
+
 [project.scripts]
 mllp_send = "hl7.client:mllp_send"
 
