@@ -59,6 +59,23 @@ class IsHL7Test(TestCase):
         self.assertTrue(hl7.isfile(sample_batch2))
 
 
+class IsHL7LineEndsTest(TestCase):
+    def test_two_messages_with_crlf(self):
+        crlf = (sample_hl7 + sample_hl7).replace("\r", "\r\n")
+        self.assertFalse(hl7.ishl7(crlf))
+        batch = hl7.parse_hl7(crlf)
+        self.assertIsInstance(batch, hl7.Batch)
+        self.assertEqual(len(batch), 2)
+
+    def test_blank_line_before_message(self):
+        for blank in ["\r", "\r\n", "\r\r"]:
+            with self.subTest(blank=blank):
+                self.assertTrue(hl7.ishl7(blank + sample_hl7))
+                msg = hl7.parse_hl7(blank + sample_hl7)
+                self.assertIsInstance(msg, hl7.Message)
+                self.assertEqual(str(msg), sample_hl7)
+
+
 class GenerateMessageControlIdTest(TestCase):
     def test_format(self):
         message_id = hl7.generate_message_control_id()

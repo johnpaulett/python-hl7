@@ -1,6 +1,7 @@
 import datetime
 import logging
 import random
+import re
 import string
 
 logger = logging.getLogger(__name__)
@@ -16,10 +17,12 @@ def ishl7(line):
     # Prevent issues if the line is empty
     if not line:
         return False
-    msh = line.strip()[:4]
-    if len(msh) != 4:
+    line = line.strip()
+    msh = line[:4]
+    if len(msh) != 4 or msh[:3] != "MSH":
         return False
-    return msh[:3] == "MSH" and line.count("\rMSH" + msh[3]) == 0
+    # A second MSH makes it a batch, also after a "\r\n" line end
+    return not re.search(r"\r[ \t\n\v\f]*MSH" + re.escape(msh[3]), line)
 
 
 def isbatch(line):
