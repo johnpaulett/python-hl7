@@ -30,7 +30,8 @@ To run the test suite with a specific Python interpreter::
 
     python -m unittest discover -t . -s tests
 
-To documentation is built by tox, but you can manually build via::
+The documentation is built by tox, but you can manually build it with Python 3.13
+or newer, which Sphinx needs, via::
 
    $ make docs
    ...
