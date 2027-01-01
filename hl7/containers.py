@@ -497,19 +497,26 @@ class Message(Container):
         To process this correctly, the full set of separators (MSH.1/MSH.2) needs to be known.
 
         Pass through the message. Replace recognised characters with their escaped
-        version. Return an ascii encoded string.
+        version. Return an ascii encoded string, unless the field has characters
+        above U+00FF.
 
         Functionality:
 
         *   Replace separator characters (2.10.4)
         *   replace application defined characters (2.10.7)
-        *   Replace non-ascii values with hex versions using HL7 conventions.
+        *   Replace non-ascii values up to U+00FF with hex versions using HL7
+            conventions (2.10.5). A hex escape holds one byte per pair of digits,
+            so characters above U+00FF are kept as they are.
 
         Incomplete:
 
         *   replace highlight characters (2.10.3)
         *   How to handle the rich text substitutions.
         *   Merge contiguous hex values
+
+        .. versionchanged:: 0.6.2
+           Characters above U+00FF are kept instead of written as their code
+           point in hex, which ``unescape()`` read back as other characters.
         """
         return escape(self, field, app_map)
 
