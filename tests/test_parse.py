@@ -415,6 +415,17 @@ class ParseTest(TestCase):
         self.assertEqual(msg.unescape("\\X20202020\\"), "    ")
         self.assertEqual(msg.unescape("\\Xe1\\\\Xe9\\\\Xed\\\\Xf3\\\\Xfa\\"), "áéíóú")
 
+    def test_unescape_truncation_character(self):
+        # HL7 v2.7 adds the truncation character to MSH-2 and its escape, \P\
+        msg = hl7.parse(
+            "MSH|^~\\&#|SENDER|||||ADT^A01|1|P|2.7\rPID|1||A\\P\\B^C\\P\\\r"
+        )
+        self.assertEqual(msg.unescape("\\P\\"), "#")
+        self.assertEqual(msg["PID.3.1.1"], "A#B")
+        self.assertEqual(msg["PID.3.1.2"], "C#")
+        # an application that declares another truncation character maps it
+        self.assertEqual(msg.unescape("A\\P\\", {"P": "%"}), "A%")
+
     def test_unescape_unterminated_sequence(self):
         # an escape character with no closing one is kept, not dropped
         msg = hl7.parse(rep_sample_hl7)
