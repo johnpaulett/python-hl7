@@ -1,7 +1,8 @@
 import datetime
 import re
 
-DTM_TZ_RE = re.compile(r"(\d+(?:\.\d+)?)(?:([+-]\d{2})(\d{2}))?")
+# YYYY[MM[DD[HH[MM[SS[.S...]]]]]][+/-HHMM]
+DTM_TZ_RE = re.compile(r"(\d{4}(?:\d{2}){0,4}|\d{14}(?:\.\d+)?)(?:([+-]\d{2})(\d{2}))?")
 
 
 class _UTCOffset(datetime.tzinfo):
@@ -42,13 +43,19 @@ def parse_datetime(value):
     ``value`` is of the format YYYY[MM[DD[HH[MM[SS[.S[S[S[S]]]]]]]]][+/-HHMM]
     or a ValueError will be raised.
 
+    .. versionchanged:: 0.6.2
+       A value that only starts like a DTM (``2010-06-15``) or has half a
+       component (``2010115``) raises ValueError instead of returning another
+       date.
+
     :rtype: :py:;class:`datetime.datetime`
     """
     if not value:
         return None
 
-    # Split off optional timezone
-    dt_match = DTM_TZ_RE.match(value)
+    # Split off optional timezone. The whole value has to match, or the rest of
+    # e.g. "2010-06-15" would be dropped.
+    dt_match = DTM_TZ_RE.fullmatch(value.rstrip())
     if not dt_match:
         raise ValueError(f"Malformed HL7 datetime {value}")
     dtm = dt_match.group(1)
@@ -64,10 +71,7 @@ def parse_datetime(value):
 
     precision = len(dtm)
 
-    if precision >= 4:
-        year = int(dtm[0:4])
-    else:
-        raise ValueError(f"Malformed HL7 datetime {value}")
+    year = int(dtm[0:4])
 
     if precision >= 6:
         month = int(dtm[4:6])
