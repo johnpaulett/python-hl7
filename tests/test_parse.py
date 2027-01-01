@@ -1,3 +1,4 @@
+import tracemalloc
 from unittest import TestCase
 
 import hl7
@@ -415,6 +416,62 @@ class ParseTest(TestCase):
         self.assertEqual(msg.unescape("\\X20202020\\"), "    ")
         self.assertEqual(msg.unescape("\\Xe1\\\\Xe9\\\\Xed\\\\Xf3\\\\Xfa\\"), "áéíóú")
 
+    def test_unescape_repeat_count(self):
+        msg = hl7.parse(rep_sample_hl7)
+        for field, expected in [
+            ("a\\.sp3\\b", "a\r\r\rb"),
+            ("a\\.in+2\\b", "a" + " " * 8 + "b"),
+            ("a\\.ti-2\\b", "ab"),
+            ("a\\.sk65536\\b", "a" + " " * 65536 + "b"),
+        ]:
+            with self.subTest(field=field), self.assertNoLogs("hl7.util"):
+                self.assertEqual(msg.unescape(field), expected)
+
+    def test_unescape_repeat_count_limit(self):
+        # the count comes from the message, so it can't decide the memory used
+        msg = hl7.parse(rep_sample_hl7)
+        for count in ["65537", "10000000", "9" * 30, "9" * 5000, "x", "1.5"]:
+            for command in ["sk", "sp", "in", "fi", "nf"]:
+                with self.subTest(command=command, count=count[:20]):
+                    with self.assertLogs("hl7.util", "WARNING") as logs:
+                        value = msg.unescape(f"a\\.{command}{count}\\b")
+                    self.assertEqual(value, "ab")
+                    self.assertEqual(len(logs.records), 1)
+
+        # the limit is for the whole value, and covers an app_map
+        with self.assertLogs("hl7.util", "WARNING"):
+            self.assertEqual(len(msg.unescape("\\.sk40000\\" * 50)), 40000)
+        with self.assertLogs("hl7.util", "WARNING"):
+            self.assertEqual(msg.unescape("\\.zz9\\", {".zz": "x" * 10000}), "")
+
+        with self.assertLogs("hl7.util", "WARNING"):
+            self.assertEqual(msg.unescape("a\\.zz" + "9" * 30 + "\\", {".zz": ""}), "a")
+
+    def test_unescape_repeat_count_long_value(self):
+        # many normal counts in a long report are not limited
+        msg = hl7.parse(rep_sample_hl7)
+        report = "".join(f"\\.in8\\line {i}\\.sp1\\" for i in range(5000))
+        with self.assertNoLogs("hl7.util"):
+            value = msg.unescape(report)
+        self.assertEqual(value, "".join(f"{' ' * 32}line {i}\r" for i in range(5000)))
+
+    def test_unescape_invalid_hex(self):
+        # removed as a whole, also when it starts with valid pairs
+        msg = hl7.parse(rep_sample_hl7)
+        with self.assertLogs("hl7.util", "WARNING"):
+            self.assertEqual(msg.unescape("a\\X41zz\\b"), "ab")
+
+    def test_unescape_logs_once_without_the_value(self):
+        msg = hl7.parse(rep_sample_hl7)
+        for sequence in ["\\\\", "\\Xzz\\", "\\C2842\\", "\\M244242\\", "\\?\\"]:
+            with self.subTest(sequence=sequence):
+                with self.assertLogs("hl7.util", "WARNING") as logs:
+                    self.assertEqual(msg.unescape("DOE\n" + sequence * 500), "DOE\n")
+                self.assertEqual(len(logs.output), 1)
+                self.assertIn("500", logs.output[0])
+                self.assertNotIn("DOE", logs.output[0])
+                self.assertNotIn(sequence, logs.output[0])
+
     def test_unescape_unterminated_sequence(self):
         # an escape character with no closing one is kept, not dropped
         msg = hl7.parse(rep_sample_hl7)
@@ -584,6 +641,66 @@ class ParseTest(TestCase):
                 self.assertEqual(batch.trailer[1][0], "2")
                 self.assertEqual(batch[1].segment("PID")[3][0][0][0], "0000112234")
 
+    def test_parse_batch_and_file_field_with_line_boundary(self):
+        # str.splitlines() also splits at these, but they are not HL7 delimiters,
+        # so the text after one must not become a segment or message of its own
+        for char in ["\x1c", "\x1d", "\x1e", "\x85", "\u2028", "\u2029"]:
+            field = f"note {char}MSH|^~\\&|OTHER|X|||||ADT^A08|999|P|2.5"
+            message = f"MSH|^~\\&|A|B|||||ORU^R01|1|P|2.5\rOBX|1|TX|||{field}\r"
+            batch = f"BHS|^~\\&|A\r{message}BTS|1\r"
+            with self.subTest(char=char):
+                parsed = hl7.parse_batch(batch)
+                self.assertEqual(len(parsed), 1)
+                self.assertEqual(str(parsed[0]), message)
+                parsed = hl7.parse_file(f"FHS|^~\\&|A\r{batch}FTS|1\r")
+                self.assertEqual([len(b) for b in parsed], [1])
+                self.assertEqual(str(parsed[0][0]), message)
+
+    def test_parse_batch_and_file_line_ends(self):
+        message = "MSH|^~\\&|A|B|||||ORU^R01|1|P|2.5\rOBX|1|TX|||note\r"
+        batch = f"BHS|^~\\&|A\r{message}{message}BTS|2\r"
+        file = f"FHS|^~\\&|A\r{batch}FTS|1\r"
+        for end in ["\r", "\r\n", "\r\r\n", "\n\r", "\r\n  ", "\r\x1c", "\r\x1c\r\x0b"]:
+            with self.subTest(end=end):
+                self.assertEqual(str(hl7.parse_batch(batch.replace("\r", end))), batch)
+                self.assertEqual(str(hl7.parse_file(file.replace("\r", end))), file)
+
+        # messages separated by only a line feed, vertical tab or form feed
+        header = "MSH|^~\\&|A|B|||||ORU^R01|1|P|2.5"
+        for end in ["\n", "\v", "\f", "\n\n", "\n  ", " \n\t\n"]:
+            with self.subTest(end=end):
+                parsed = hl7.parse_batch(end.join([header, header]))
+                self.assertEqual([str(m) for m in parsed], [header + "\r"] * 2)
+                lines = ["FHS|^~\\&|A", "BHS|^~\\&|A", header, "BTS", "FTS|1"]
+                parsed = hl7.parse_file(end.join(lines))
+                self.assertEqual(str(parsed), "\r".join([*lines, ""]))
+
+    def test_parse_batch_keeps_line_feed_in_field(self):
+        message = "MSH|^~\\&|A|B|||||ORU^R01|1|P|2.5\rOBX|1|TX|||one \n two\r"
+        self.assertEqual(str(hl7.parse_batch(message)[0]), message)
+
+        # text that only starts like a header or trailer is not one
+        for text in ["MSH pending", "BTS pending", "FTSE"]:
+            with self.subTest(text=text):
+                message = f"MSH|^~\\&|A\rOBX|1|TX|||one\n{text}\rPV1|1\r"
+                batch = f"BHS|^~\\&|A\r{message}BTS|1\r"
+                self.assertEqual(str(hl7.parse_batch(batch)), batch)
+
+    def test_parse_batch_long_whitespace(self):
+        # linear, this took minutes with a quadratic split
+        text = "MSH|^~\\&|A\rOBX|1|TX|||a" + "\n " * 200_000 + "b\r"
+        self.assertEqual(str(hl7.parse_batch(text)[0]), text)
+
+    def test_segment_before_header_error_has_no_content(self):
+        for text in ["PID|1|DOE\r", "BHS|^~\\&|A\rPID|1|DOE\rBTS|1\r"]:
+            for parse in [hl7.parse_batch, hl7.parse_file]:
+                with self.subTest(text=text, parse=parse.__name__):
+                    with self.assertRaises(hl7.ParseException) as cm:
+                        parse(text)
+                    self.assertEqual(
+                        str(cm.exception), "Segment received before message header PID"
+                    )
+
     def test_parse_file_empty_segment_line(self):
         clean = hl7.parse_file(sample_file1)
         variants = [
@@ -602,6 +719,16 @@ class ParseTest(TestCase):
 
 
 class ParsePlanTest(TestCase):
+    def test_create_parse_plan_long_encoding_characters(self):
+        # only the characters it needs are taken from a header without other fields
+        text = "MSH|^~\\&" + "x" * 2_000_000
+        tracemalloc.start()
+        self.addCleanup(tracemalloc.stop)
+        plan = hl7.parser.create_parse_plan(text)
+        _, peak = tracemalloc.get_traced_memory()
+        self.assertEqual((plan.separators, plan.esc), ("\r|~^&", "\\"))
+        self.assertLess(peak, 8_000_000)
+
     def test_create_parse_plan(self):
         plan = hl7.parser.create_parse_plan(sample_hl7)
 
