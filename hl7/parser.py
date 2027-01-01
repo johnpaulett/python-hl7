@@ -1,3 +1,4 @@
+import re
 from string import whitespace
 
 from .containers import Factory
@@ -5,6 +6,22 @@ from .exceptions import ParseException
 from .util import isbatch, isfile, ishl7
 
 _HL7_WHITESPACE = whitespace.replace("\r", "")
+
+# Segments end with a carriage return. For files that separate messages with only a
+# line feed, vertical tab or form feed, those also end a segment when a header or
+# trailer segment follows. The lookbehind and the possessive quantifiers keep this
+# linear on long runs of whitespace.
+_SEGMENT_END = re.compile(
+    r"""
+    \r
+    | (?<![ \t\n\v\f]) [ \t]*+ [\n\v\f] [ \t\n\v\f]*+
+      (?=
+        (?:FHS|BHS|MSH) [^\w\s]
+        | (?:BTS|FTS) (?: [^\w\s] | [ \t]*+ (?: [\r\n\v\f] | \Z ) )
+      )
+    """,
+    re.VERBOSE,
+)
 
 
 def parse_hl7(line, encoding="utf-8", factory=Factory):
@@ -102,6 +119,21 @@ def parse(lines, encoding="utf-8", factory=Factory):
     return _split(strmsg, plan)
 
 
+def _split_segments(text):
+    """Yield the segments of a batch or file, each ending with a carriage return.
+
+    str.splitlines() is not used because it also splits at characters that can be
+    part of a field, such as U+0085 and U+2028.
+    """
+    for segment in _SEGMENT_END.split(text.strip(_HL7_WHITESPACE)):
+        # "\r\n" line ends leave a "\n" before the next segment, "\n\r" ones after
+        # this one, and a captured MLLP stream can leave its end block character
+        segment = segment.lstrip(_HL7_WHITESPACE + "\x1c").rstrip("\n\v\f")
+        # Skip empty segment lines, as parse() does
+        if segment.strip():
+            yield segment + "\r"
+
+
 def _create_batch(batch, messages, encoding, factory):
     """Creates a :py:class:`hl7.Batch`"""
     kwargs = {
@@ -153,6 +185,11 @@ def parse_batch(lines, encoding="utf-8", factory=Factory):
 
        hl7.parse_batch(message, encoding='latin1')
 
+    .. versionchanged:: 0.6.2
+       Splits only at carriage returns, and at a line feed, vertical tab or form feed
+       that a header or trailer segment follows. Other characters, such as U+2028,
+       and other line feeds are kept in the field.
+
     :rtype: :py:class:`hl7.Batch`
 
     .. [#] http://wiki.hl7.org/index.php?title=Character_Set_used_in_v2_messages
@@ -164,10 +201,7 @@ def parse_batch(lines, encoding="utf-8", factory=Factory):
         lines = lines.decode(encoding)
     batch = None
     messages = []
-    # Split the batch into lines, retaining the ends
-    for line in lines.strip(_HL7_WHITESPACE).splitlines(keepends=True):
-        # strip out all whitespace MINUS the '\r'
-        line = line.strip(_HL7_WHITESPACE)
+    for line in _split_segments(lines):
         if line[:3] == "BHS":
             if batch:
                 raise ParseException("Batch cannot have more than one BHS segment")
@@ -180,7 +214,9 @@ def parse_batch(lines, encoding="utf-8", factory=Factory):
             messages.append(line)
         else:
             if not messages:
-                raise ParseException(f"Segment received before message header {line}")
+                raise ParseException(
+                    f"Segment received before message header {line[:3]}"
+                )
             messages[-1] += line
     return _create_batch(batch, messages, encoding, factory)
 
@@ -234,6 +270,11 @@ def parse_file(lines, encoding="utf-8", factory=Factory):
 
        hl7.parse_file(message, encoding='latin1')
 
+    .. versionchanged:: 0.6.2
+       Splits only at carriage returns, and at a line feed, vertical tab or form feed
+       that a header or trailer segment follows. Other characters, such as U+2028,
+       and other line feeds are kept in the field.
+
     :rtype: :py:class:`hl7.File`
 
     .. [#] http://wiki.hl7.org/index.php?title=Character_Set_used_in_v2_messages
@@ -247,10 +288,7 @@ def parse_file(lines, encoding="utf-8", factory=Factory):
     batches = []
     messages = []
     in_batch = False
-    # Split the file into lines, retaining the ends
-    for line in lines.strip(_HL7_WHITESPACE).splitlines(keepends=True):
-        # strip out all whitespace MINUS the '\r'
-        line = line.strip(_HL7_WHITESPACE)
+    for line in _split_segments(lines):
         if line[:3] == "FHS":
             if file:
                 raise ParseException("File cannot have more than one FHS segment")
@@ -278,13 +316,13 @@ def parse_file(lines, encoding="utf-8", factory=Factory):
             if in_batch:
                 if not batches[-1][1]:
                     raise ParseException(
-                        f"Segment received before message header {line}"
+                        f"Segment received before message header {line[:3]}"
                     )
                 batches[-1][1][-1] += line
             else:
                 if not messages:
                     raise ParseException(
-                        f"Segment received before message header {line}"
+                        f"Segment received before message header {line[:3]}"
                     )
                 messages[-1] += line
     if messages:  # add the default batch, if we have one
