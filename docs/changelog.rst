@@ -1,8 +1,50 @@
 Changelog
 =========
 
-0.6.2 - Unreleased
-------------------
+.. _changelog-0-6-2:
+
+0.6.2 - January 2027
+--------------------
+
+**Upgrade if you use** :py:func:`hl7.mllp.serve_hl7`, **or read fields of messages
+from senders you don't control.** The first two fixes stop a small message from
+using up the memory of the process or filling its logs.
+
+* :py:meth:`hl7.Message.unescape`, and so reading a field with an accessor, limits
+  the text that the repeat counts of formatting commands (``\.in5\``) can add to
+  one value to 64 KiB, or 16 times its length if that is more. A few bytes could ask
+  for gigabytes before, and :py:func:`hl7.mllp.serve_hl7` could do so before calling
+  the handler. A count that is not a number no longer raises ``ValueError``.
+* :py:meth:`hl7.Message.unescape` logs one warning for a value with escape
+  sequences that can't be decoded, without the value. It logged the whole value
+  for each sequence before, which could write gigabytes, and put message content
+  in the logs.
+* :py:func:`hl7.mllp.serve_hl7` answers a message with more than 500,000
+  separators with an ``AR`` ACK instead of parsing it, because parsing one needs
+  far more memory than its size. Use ``max_separators`` to change the limit.
+* :py:func:`hl7.parse_batch`, :py:func:`hl7.parse_file` and
+  :py:func:`hl7.parse_hl7` no longer split a batch or file at characters such as
+  U+2028 and U+0085, which could turn the text of a field into a separate message.
+  Line feeds inside a field are kept, and blank lines before the first message are
+  skipped. The ``ParseException`` for a segment before the first header no longer
+  has the text of the segment.
+* :py:func:`hl7.mllp.serve_hl7` sends the ``AR`` ACK for a message with a
+  character that can't be decoded in its MSH. It closed the connection before.
+* :py:meth:`hl7.Message.escape` keeps characters above U+00FF. They were written as
+  a hex escape that :py:meth:`hl7.Message.unescape` read back as other characters.
+  Sending them needs an encoding that has them, such as UTF-8; the default of
+  :py:mod:`hl7.mllp` is ASCII.
+* Reading a field that was skipped by assigning a later one returns ``""`` instead
+  of raising ``IndexError``.
+* A custom :py:class:`hl7.Factory` is kept on the header fields of a message, and on
+  a batch or file without a header segment.
+
+Thanks to `@tlo1216 <https://github.com/tlo1216>`_,
+`@bakayaroww <https://github.com/bakayaroww>`_,
+`@marco8154 <https://github.com/marco8154>`_,
+`@HLMLSAMDO <https://github.com/HLMLSAMDO>`_ (F1Security Team HLML) and
+`@skeletonsec <https://github.com/skeletonsec>`_ for reporting the first four
+privately.
 
 .. _changelog-0-6-1:
 
