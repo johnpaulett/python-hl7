@@ -415,6 +415,45 @@ class ParseTest(TestCase):
         self.assertEqual(msg.unescape("\\X20202020\\"), "    ")
         self.assertEqual(msg.unescape("\\Xe1\\\\Xe9\\\\Xed\\\\Xf3\\\\Xfa\\"), "áéíóú")
 
+    def test_unescape_repeat_count(self):
+        msg = hl7.parse(rep_sample_hl7)
+        for field, expected in [
+            ("a\\.sp3\\b", "a\r\r\rb"),
+            ("a\\.in+2\\b", "a" + " " * 8 + "b"),
+            ("a\\.ti-2\\b", "ab"),
+            ("a\\.sk65536\\b", "a" + " " * 65536 + "b"),
+        ]:
+            with self.subTest(field=field), self.assertNoLogs("hl7.util"):
+                self.assertEqual(msg.unescape(field), expected)
+
+    def test_unescape_repeat_count_limit(self):
+        # the count comes from the message, so it can't decide the memory used
+        msg = hl7.parse(rep_sample_hl7)
+        for count in ["65537", "10000000", "9" * 5000, "x", "1.5"]:
+            for command in ["sk", "sp", "in"]:
+                with self.subTest(command=command, count=count[:20]):
+                    with self.assertLogs("hl7.util", "WARNING") as logs:
+                        value = msg.unescape(f"a\\.{command}{count}\\b")
+                    self.assertEqual(value, "ab")
+                    self.assertEqual(len(logs.records), 1)
+
+        # the limit is for the whole value, and covers an app_map
+        with self.assertLogs("hl7.util", "WARNING"):
+            self.assertEqual(len(msg.unescape("\\.sk40000\\" * 50)), 40000)
+        with self.assertLogs("hl7.util", "WARNING"):
+            self.assertEqual(msg.unescape("\\.zz9\\", {".zz": "x" * 10000}), "")
+
+    def test_unescape_logs_once_without_the_value(self):
+        msg = hl7.parse(rep_sample_hl7)
+        for sequence in ["\\\\", "\\Xzz\\", "\\C2842\\", "\\M244242\\", "\\?\\"]:
+            with self.subTest(sequence=sequence):
+                with self.assertLogs("hl7.util", "WARNING") as logs:
+                    self.assertEqual(msg.unescape("DOE\n" + sequence * 500), "DOE\n")
+                self.assertEqual(len(logs.output), 1)
+                self.assertIn("500", logs.output[0])
+                self.assertNotIn("DOE", logs.output[0])
+                self.assertNotIn(sequence, logs.output[0])
+
     def test_unescape_unterminated_sequence(self):
         # an escape character with no closing one is kept, not dropped
         msg = hl7.parse(rep_sample_hl7)
