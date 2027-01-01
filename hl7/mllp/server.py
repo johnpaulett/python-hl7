@@ -4,11 +4,19 @@ import logging
 
 from hl7.ack import AckCode, AckError, ErrorCode
 from hl7.containers import Message
+from hl7.exceptions import ParseException
 from hl7.mllp.exceptions import InvalidBlockError, MessageTooLargeError
 from hl7.mllp.streams import DEFAULT_LIMIT, start_hl7_server
+from hl7.parser import create_parse_plan
 from hl7.parser import parse as hl7_parse
 
 logger = logging.getLogger(__name__)
+
+#: Default for the most separators :py:func:`hl7.mllp.serve_hl7` accepts in one
+#: message (500,000). Each one can become a Python object, so a message of mostly
+#: separators needs far more memory than its size. An ORU^R01 with 20,000 OBX
+#: segments has about 260,000.
+DEFAULT_MAX_SEPARATORS = 500_000
 
 
 async def serve_hl7(
@@ -20,6 +28,7 @@ async def serve_hl7(
     encoding=None,
     encoding_errors=None,
     timeout=None,
+    max_separators=DEFAULT_MAX_SEPARATORS,
     **kwds,
 ):
     """Start an MLLP server that calls `handler` for each HL7 message and
@@ -41,11 +50,12 @@ async def serve_hl7(
       with an ERR segment (207, Application internal error), so the sender can
       retry.
     * If a block is larger than `limit`, has no start block character, cannot
-      be decoded with `encoding`, or cannot be parsed, an ``AR`` ACK with an ERR
-      segment is sent, and the next message is read. Resending the same message
-      would fail the same way, and ``AR`` tells the sender not to, so one bad
-      message doesn't block the sender's queue. If the message's MSH could not
-      be read, the ACK has an empty MSA-2.
+      be decoded with `encoding`, has more than `max_separators` separators, or
+      cannot be parsed, an ``AR`` ACK with an ERR segment is sent, and the next
+      message is read. Resending the same message would fail the same way, and
+      ``AR`` tells the sender not to, so one bad message doesn't block the
+      sender's queue. If the message's MSH could not be read, the ACK has an
+      empty MSA-2.
 
     The connection is closed when the peer closes it, or after `timeout`
     seconds without a complete message (default ``None``, wait forever).
@@ -54,14 +64,23 @@ async def serve_hl7(
     :py:func:`hl7.mllp.start_hl7_server`. The other arguments are passed to
     `loop.create_server()`; most common are `host` and `port`.
 
+    `max_separators` is the most separators (segment, field, component,
+    repetition and sub-component) a message can have, default
+    :py:data:`hl7.mllp.DEFAULT_MAX_SEPARATORS`. It bounds the memory and time
+    that parsing takes, which depend on the number of separators more than on
+    the size. ``None`` turns it off.
+
     Returns the `asyncio.Server`, as :py:func:`hl7.mllp.start_hl7_server` does.
 
     .. versionadded:: 0.6.0
+
+    .. versionchanged:: 0.6.2
+       Added `max_separators`.
     """
     call_handler = _wrap_handler(handler)
 
     async def on_connection(reader, writer):
-        await _serve_connection(call_handler, reader, writer)
+        await _serve_connection(call_handler, reader, writer, max_separators)
 
     return await start_hl7_server(
         on_connection,
@@ -99,13 +118,13 @@ def _wrap_handler(handler):
     return call
 
 
-async def _serve_connection(call_handler, reader, writer):
+async def _serve_connection(call_handler, reader, writer, max_separators):
     peername = writer.get_extra_info("peername")
     logger.debug("Connection from %s", peername)
     try:
         while True:
             try:
-                ack = await _receive_and_handle(call_handler, reader)
+                ack = await _receive_and_handle(call_handler, reader, max_separators)
             except asyncio.IncompleteReadError:
                 # peer closed the connection
                 break
@@ -127,7 +146,7 @@ async def _serve_connection(call_handler, reader, writer):
         logger.debug("Connection from %s closed", peername)
 
 
-async def _receive_and_handle(call_handler, reader):
+async def _receive_and_handle(call_handler, reader, max_separators):
     """Read one message, call the handler, and return the ACK to send."""
     try:
         block = await reader.readblock()
@@ -148,7 +167,19 @@ async def _receive_and_handle(call_handler, reader):
         # The ACK repeats MSH fields, and U+FFFD can't be sent in most encodings
         text = text.encode(reader.encoding, "replace").decode(reader.encoding)
         return _ack_for(
-            _parse_msh(text), AckError(text="Message could not be decoded"), AckCode.AR
+            _parse_msh(text, max_separators),
+            AckError(text="Message could not be decoded"),
+            AckCode.AR,
+        )
+
+    if _has_too_many_separators(text, max_separators):
+        logger.warning(
+            "Rejected a message with more than %d separators", max_separators
+        )
+        return _ack_for(
+            _parse_msh(text, max_separators),
+            AckError(text="Message has too many separators"),
+            AckCode.AR,
         )
 
     try:
@@ -156,7 +187,9 @@ async def _receive_and_handle(call_handler, reader):
     except Exception:
         logger.warning("Could not parse a message", exc_info=True)
         return _ack_for(
-            _parse_msh(text), AckError(text="Message could not be parsed"), AckCode.AR
+            _parse_msh(text, max_separators),
+            AckError(text="Message could not be parsed"),
+            AckCode.AR,
         )
 
     try:
@@ -169,11 +202,25 @@ async def _receive_and_handle(call_handler, reader):
     return ack
 
 
-def _parse_msh(text):
+def _has_too_many_separators(text, max_separators):
+    # a text can't have more separators than characters
+    if max_separators is None or len(text) <= max_separators:
+        return False
+    try:
+        separators = create_parse_plan(text.lstrip()).separators
+    except ParseException:
+        return False  # not HL7, parsing it reports that
+    return sum(text.count(sep) for sep in set(separators)) > max_separators
+
+
+def _parse_msh(text, max_separators):
     """Parse just the MSH segment, to address an ACK for a message that could
-    not be parsed. Returns ``None`` if that fails too.
+    not be parsed. Returns ``None`` if that fails too, or if the segment alone
+    has more than `max_separators` separators.
     """
     first = text.lstrip().replace("\n", "\r").split("\r", 1)[0]
+    if _has_too_many_separators(first, max_separators):
+        return None
     try:
         return hl7_parse(first)
     except Exception:

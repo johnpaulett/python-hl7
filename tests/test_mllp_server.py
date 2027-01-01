@@ -1,7 +1,7 @@
 import asyncio
 import threading
 import time
-from unittest import IsolatedAsyncioTestCase
+from unittest import IsolatedAsyncioTestCase, mock
 
 import hl7
 import hl7.mllp
@@ -92,6 +92,57 @@ class ServeHL7Test(IsolatedAsyncioTestCase):
                 writer.writeblock(block)
                 ack = await reader.readmessage()
                 self.assertEqual(ack["MSA.1"], "AR")
+
+    async def test_too_many_separators(self):
+        received = []
+        port = await self.serve(received.append, max_separators=100)
+        reader, writer = await self.connect(port)
+        for sep in "|^~&\r":
+            with self.subTest(sep=sep):
+                message = str(make_message()) + "OBX|1|TX|||a" + sep * 100 + "b\r"
+                with self.assertLogs("hl7.mllp.server", "WARNING"):
+                    writer.writeblock(message.encode())
+                    ack = await reader.readmessage()
+                self.assertEqual(ack["MSA.1"], "AR")
+                self.assertEqual(ack["MSA.2"], "MSG00001")
+        self.assertEqual(received, [])
+
+        # the connection is still usable, and text that is not separators is fine
+        ack = await self.send(reader, writer, make_message(extra="x" * 1000))
+        self.assertEqual(ack["MSA.1"], "AA")
+        self.assertEqual(len(received), 1)
+
+    async def test_too_many_separators_in_msh(self):
+        # the MSH is also read for the ACK of a message that can't be decoded
+        port = await self.serve(self.fail, max_separators=100)
+        reader, writer = await self.connect(port)
+        msh = str(make_message()).split("\r")[0].encode() + b"|" * 100
+        for block in [msh + b"\r", msh + b"\rPID|\xff\r"]:
+            with self.subTest(block=block[-6:]):
+                with self.assertLogs("hl7.mllp.server", "WARNING"):
+                    writer.writeblock(block)
+                    ack = await reader.readmessage()
+                self.assertEqual(ack["MSA.1"], "AR")
+                self.assertEqual(ack["MSA.2"], "")
+
+    async def test_max_separators_default_and_none(self):
+        extra = "~" * (hl7.mllp.DEFAULT_MAX_SEPARATORS + 1)
+        block = str(make_message()).encode() + b"NTE|1||" + extra.encode() + b"\r"
+        with mock.patch("hl7.mllp.server.hl7_parse", wraps=hl7.parse) as parse:
+            port = await self.serve(self.fail)
+            reader, writer = await self.connect(port)
+            with self.assertLogs("hl7.mllp.server", "WARNING"):
+                writer.writeblock(block)
+                ack = await reader.readmessage()
+            self.assertEqual(ack["MSA.1"], "AR")
+            # only the MSH was parsed
+            self.assertLess(max(len(c.args[0]) for c in parse.call_args_list), 200)
+
+        port = await self.serve(lambda message: None, max_separators=None)
+        reader, writer = await self.connect(port)
+        message = make_message(extra="~" * 1000)
+        ack = await self.send(reader, writer, message)
+        self.assertEqual(ack["MSA.1"], "AA")
 
     async def test_handler_returns_none(self):
         async def handler(message):

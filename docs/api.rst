@@ -84,6 +84,8 @@ MLLP Asyncio
 
 .. autodata:: hl7.mllp.DEFAULT_LIMIT
 
+.. autodata:: hl7.mllp.DEFAULT_MAX_SEPARATORS
+
 .. autoclass:: hl7.mllp.HL7StreamReader
    :members: readmessage
 
