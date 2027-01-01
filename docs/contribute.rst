@@ -64,6 +64,10 @@ message. Write the title as a `conventional commit
 ``feat(mllp): ...``, ``docs: ...``), and say in the description what changes
 for users of the library. End it with ``Closes #N`` when there is an issue.
 
+Leave out metadata added by tools, such as attribution comments, "Requested by"
+lines, and links to private sessions or project threads. Saying that AI was used
+is welcome.
+
 Don't edit ``docs/changelog.rst`` in a pull request. Every pull request would
 add a line in the same place and conflict with the others, so the changelog is
 written when preparing a release.
