@@ -369,7 +369,8 @@ def create_parse_plan(strmsg, factory=Factory):
         raise ParseException(f"{header[:3]} segment has no field separator")
     sep0 = header[3]
     sep_end_off = header.find(sep0, 4)
-    seps = list(header[3:sep_end_off] if sep_end_off != -1 else header[3:])
+    # only the first five are used, and without a next field this is a long text
+    seps = header[3 : sep_end_off if sep_end_off != -1 else None][:5]
 
     separators += seps[0]
     if len(seps) > 2:

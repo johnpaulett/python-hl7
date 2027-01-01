@@ -128,7 +128,9 @@ class ServeHL7Test(IsolatedAsyncioTestCase):
     async def test_max_separators_default_and_none(self):
         extra = "~" * (hl7.mllp.DEFAULT_MAX_SEPARATORS + 1)
         block = str(make_message()).encode() + b"NTE|1||" + extra.encode() + b"\r"
-        with mock.patch("hl7.mllp.server.hl7_parse", wraps=hl7.parse) as parse:
+        with mock.patch(
+            "hl7.mllp.server.hl7_parse", autospec=True, side_effect=hl7.parse
+        ) as parse:
             port = await self.serve(self.fail)
             reader, writer = await self.connect(port)
             with self.assertLogs("hl7.mllp.server", "WARNING"):

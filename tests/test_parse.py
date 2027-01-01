@@ -1,3 +1,4 @@
+import tracemalloc
 from unittest import TestCase
 
 import hl7
@@ -602,6 +603,16 @@ class ParseTest(TestCase):
 
 
 class ParsePlanTest(TestCase):
+    def test_create_parse_plan_long_encoding_characters(self):
+        # only the characters it needs are taken from a header without other fields
+        text = "MSH|^~\\&" + "x" * 2_000_000
+        tracemalloc.start()
+        self.addCleanup(tracemalloc.stop)
+        plan = hl7.parser.create_parse_plan(text)
+        _, peak = tracemalloc.get_traced_memory()
+        self.assertEqual((plan.separators, plan.esc), ("\r|~^&", "\\"))
+        self.assertLess(peak, 8_000_000)
+
     def test_create_parse_plan(self):
         plan = hl7.parser.create_parse_plan(sample_hl7)
 

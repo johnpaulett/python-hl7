@@ -118,7 +118,10 @@ ACKs and the work behind them. Separate connections are handled concurrently.
   :py:data:`hl7.mllp.DEFAULT_MAX_SEPARATORS`, 500,000) gets an ``AR`` ACK too.
   Parsing makes an object for each part of a message, so this bounds memory
   better than ``limit`` does. Raise it, or pass ``None``, if you expect messages
-  with more parts.
+  with more parts. Other connections wait while a message is parsed, which can
+  take a second or more near the default, so use a lower value for a server that
+  senders you don't trust can reach. This only applies to ``serve_hl7``, not to
+  the low-level receiver below.
 * ``timeout`` closes a connection that sends no complete message for that many
   seconds. ``limit``, ``encoding`` and ``encoding_errors`` work as for
   :py:func:`~hl7.mllp.start_hl7_server` (see below).

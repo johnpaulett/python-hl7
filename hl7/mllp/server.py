@@ -15,7 +15,9 @@ logger = logging.getLogger(__name__)
 #: Default for the most separators :py:func:`hl7.mllp.serve_hl7` accepts in one
 #: message (500,000). Each one can become a Python object, so a message of mostly
 #: separators needs far more memory than its size. An ORU^R01 with 20,000 OBX
-#: segments has about 260,000.
+#: segments has about 300,000.
+#:
+#: .. versionadded:: 0.6.2
 DEFAULT_MAX_SEPARATORS = 500_000
 
 
@@ -210,6 +212,7 @@ def _has_too_many_separators(text, max_separators):
         separators = create_parse_plan(text.lstrip()).separators
     except ParseException:
         return False  # not HL7, parsing it reports that
+    # Empty segments count too: they are not kept, but splitting them off has a cost
     return sum(text.count(sep) for sep in set(separators)) > max_separators
 
 
