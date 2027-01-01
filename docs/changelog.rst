@@ -1,6 +1,11 @@
 Changelog
 =========
 
+.. _changelog-0-6-3:
+
+0.6.3 - Unreleased
+------------------
+
 .. _changelog-0-6-2:
 
 0.6.2 - January 2027
