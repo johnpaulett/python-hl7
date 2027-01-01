@@ -1,5 +1,5 @@
 from .exceptions import InvalidBlockError, MessageTooLargeError
-from .server import serve_hl7
+from .server import DEFAULT_MAX_SEPARATORS, serve_hl7
 from .streams import (
     DEFAULT_LIMIT,
     HL7StreamProtocol,
@@ -13,6 +13,7 @@ from .streams import (
 
 __all__ = [
     "DEFAULT_LIMIT",
+    "DEFAULT_MAX_SEPARATORS",
     "HL7StreamProtocol",
     "HL7StreamReader",
     "HL7StreamWriter",
