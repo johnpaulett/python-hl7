@@ -20,6 +20,11 @@ jobs:
         persist-credentials: false
 
     - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d  # v10.4.0
+      with:
+        # Build releases with a known uv, and without files from a shared cache.
+        # Dependabot does not update this version.
+        version: "0.13.15"
+        enable-cache: false
 
     - name: Check the tag matches the package version
       env:
