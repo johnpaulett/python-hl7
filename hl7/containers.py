@@ -732,11 +732,21 @@ class Segment(Container):
             separators=separators,
             factory=factory,
         )
+        # Bare strings are convenient when building a message by hand, but
+        # Message.segments() and extract_field() expect each slot to be a Field
+        # (as the parser produces). Wrap strings so both shapes work.
+        for i, item in enumerate(self):
+            if isinstance(item, str):
+                self[i] = self.create_field([item])
 
     """Second level of an HL7 message, which represents an HL7 Segment.
     Traditionally this is a line of a message that ends with a carriage
     return and is separated by pipes. It contains a list of
     :py:class:`hl7.Field` instances.
+
+    .. versionchanged:: 0.6.2
+        A bare string passed to the constructor is stored as a
+        :py:class:`hl7.Field`, as the parser does.
     """
 
     def extract_field(
