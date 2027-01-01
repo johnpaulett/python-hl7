@@ -603,21 +603,46 @@ class ParseTest(TestCase):
         message = "MSH|^~\\&|A|B|||||ORU^R01|1|P|2.5\rOBX|1|TX|||note\r"
         batch = f"BHS|^~\\&|A\r{message}{message}BTS|2\r"
         file = f"FHS|^~\\&|A\r{batch}FTS|1\r"
-        for end in ["\r", "\r\n", "\r\r\n"]:
+        for end in ["\r", "\r\n", "\r\r\n", "\n\r", "\r\n  ", "\r\x1c", "\r\x1c\r\x0b"]:
             with self.subTest(end=end):
                 self.assertEqual(str(hl7.parse_batch(batch.replace("\r", end))), batch)
                 self.assertEqual(str(hl7.parse_file(file.replace("\r", end))), file)
 
         # messages separated by only a line feed, vertical tab or form feed
         header = "MSH|^~\\&|A|B|||||ORU^R01|1|P|2.5"
-        for end in ["\n", "\v", "\f"]:
+        for end in ["\n", "\v", "\f", "\n\n", "\n  ", " \n\t\n"]:
             with self.subTest(end=end):
                 parsed = hl7.parse_batch(end.join([header, header]))
                 self.assertEqual([str(m) for m in parsed], [header + "\r"] * 2)
+                lines = ["FHS|^~\\&|A", "BHS|^~\\&|A", header, "BTS", "FTS|1"]
+                parsed = hl7.parse_file(end.join(lines))
+                self.assertEqual(str(parsed), "\r".join([*lines, ""]))
 
     def test_parse_batch_keeps_line_feed_in_field(self):
         message = "MSH|^~\\&|A|B|||||ORU^R01|1|P|2.5\rOBX|1|TX|||one \n two\r"
         self.assertEqual(str(hl7.parse_batch(message)[0]), message)
+
+        # text that only starts like a header or trailer is not one
+        for text in ["MSH pending", "BTS pending", "FTSE"]:
+            with self.subTest(text=text):
+                message = f"MSH|^~\\&|A\rOBX|1|TX|||one\n{text}\rPV1|1\r"
+                batch = f"BHS|^~\\&|A\r{message}BTS|1\r"
+                self.assertEqual(str(hl7.parse_batch(batch)), batch)
+
+    def test_parse_batch_long_whitespace(self):
+        # linear, this took minutes with a quadratic split
+        text = "MSH|^~\\&|A\rOBX|1|TX|||a" + "\n " * 200_000 + "b\r"
+        self.assertEqual(str(hl7.parse_batch(text)[0]), text)
+
+    def test_segment_before_header_error_has_no_content(self):
+        for text in ["PID|1|DOE\r", "BHS|^~\\&|A\rPID|1|DOE\rBTS|1\r"]:
+            for parse in [hl7.parse_batch, hl7.parse_file]:
+                with self.subTest(text=text, parse=parse.__name__):
+                    with self.assertRaises(hl7.ParseException) as cm:
+                        parse(text)
+                    self.assertEqual(
+                        str(cm.exception), "Segment received before message header PID"
+                    )
 
     def test_parse_file_empty_segment_line(self):
         clean = hl7.parse_file(sample_file1)
