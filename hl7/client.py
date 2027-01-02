@@ -153,8 +153,18 @@ def stderr():
     return sys.stderr
 
 
-def read_stream(stream):
-    """Buffer the stream and yield individual, stripped messages"""
+def read_stream(stream, fast=False):
+    """Buffer the stream and yield individual, stripped messages.
+
+    When ``fast=True``, uses ``hl7hippo.MllpDecoder`` (requires
+    ``pip install 'hl7[fast]'``).
+    """
+    if fast:
+        from .fast import read_stream_fast
+
+        yield from read_stream_fast(stream, recv_buffer=RECV_BUFFER)
+        return
+
     _buffer = b""
 
     while True:
@@ -176,8 +186,18 @@ def read_stream(stream):
         raise MLLPException(f"buffer not terminated: {_buffer}")
 
 
-def read_loose(stream):
-    """Turn a HL7-like blob of text into a real HL7 messages"""
+def read_loose(stream, fast=False):
+    """Turn a HL7-like blob of text into a real HL7 messages.
+
+    When ``fast=True``, uses ``hl7hippo.split_messages`` (requires
+    ``pip install 'hl7[fast]'``).
+    """
+    if fast:
+        from .fast import read_loose_fast
+
+        yield from read_loose_fast(stream)
+        return
+
     # look for the START_BLOCK to delineate messages
     START_BLOCK = rb"MSH|^~\&|"
 
@@ -276,6 +296,16 @@ def mllp_send():
             '"MSH|^~\\&|". Requires --file option (no stdin)'
         ),
     )
+    parser.add_argument(
+        "--fast",
+        action="store_true",
+        dest="fast",
+        default=False,
+        help=(
+            "use the optional hl7hippo SIMD engine for MLLP stream decoding "
+            "and message splitting (requires pip install 'hl7[fast]')"
+        ),
+    )
     parser.add_argument("server", nargs="?")
 
     options = parser.parse_args()
@@ -310,9 +340,17 @@ def mllp_send():
 
         stream = stdin()
 
+    use_fast = getattr(options, "fast", False)
+    if use_fast:
+        from .fast import _require_hl7hippo
+
+        _require_hl7hippo()
+
     with MLLPClient(host, options.port, timeout=options.timeout) as client:
         message_stream = (
-            read_stream(stream) if not options.loose else read_loose(stream)
+            read_stream(stream, fast=use_fast)
+            if not options.loose
+            else read_loose(stream, fast=use_fast)
         )
 
         for message in message_stream:
